@@ -5,7 +5,7 @@
    - Gewijzigde dingen staan in 'vuil' tot ze verstuurd zijn. Bij een botsing wint wie het laatst iets wijzigde. */
 
 const Store = (() => {
-  const GEDEELD = ['blok', 'taak', 'training', 'recept', 'menu', 'week', 'extra', 'vast', 'voorraad', 'vink', 'winkel', 'inst'];
+  const GEDEELD = ['blok', 'taak', 'training', 'recept', 'menu', 'week', 'extra', 'vast', 'voorraad', 'vink', 'winkel', 'inst', 'spul'];
   const PRIVE = ['gewoonte', 'glog', 'dag', 'wiel', 'notitie', 'eigen'];
   const ALLE = [...GEDEELD, ...PRIVE], PLEK = 'thuisbasis.gegevens';
   const mem = {}, vuil = new Map();
@@ -31,6 +31,8 @@ const Store = (() => {
     if (!d || d.ik !== Wolk.ik || !d.huis) return;
     ({ huis, leden, cursor, geladen } = d); d.vuil.forEach(p => vuil.set(p, ++teller));
     ALLE.forEach(k => { mem[k] = new Map(Object.entries(d.mem[k] || {})); });
+    /* Een oudere versie van Thuisbasis sloeg soorten die hij niet kende over: na het bijwerken alles nog een keer halen. */
+    if (ALLE.some(k => !d.mem[k])) cursor = null;
     /* Heel lang niet geopend: alles opnieuw halen, want oude verwijderingen worden na een half jaar opgeruimd. */
     if (cursor && Date.now() - Date.parse(cursor) > 150 * 864e5) { cursor = null; geladen = false; if (!vuil.size) leeg(ALLE); }
     modus = 'aan';

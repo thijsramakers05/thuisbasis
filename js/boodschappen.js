@@ -33,13 +33,13 @@ const nogHalen = d => {
 };
 
 VIEWS.boodschappen = {
-  html: () => `<div class="weekkop"><h1>Boodschappen</h1><div id="b-tab"></div></div><div id="b-in"></div>`,
+  html: () => `<div class="weekkop"><h1 id="b-h">Boodschappen</h1><div id="b-tab"></div></div><div id="b-in"></div>`,
   teken() {
-    const b = S.bood; verf('b-tab', segment('boodTab', [['lijst', 'Lijst'], ['voorraad', 'Voorraad'], ['vast', 'Vaste boodschappen']], b.tab, 'Onderdeel van boodschappen'));
+    const b = S.bood; verf('b-h', b.tab === 'spullen' ? 'Spullen' : 'Boodschappen'); verf('b-tab', segment('boodTab', [['lijst', 'Lijst'], ['voorraad', 'Voorraad'], ['vast', 'Vaste boodschappen'], ['spullen', 'Spullen']], b.tab, 'Onderdeel van boodschappen'));
     const doos = $('#b-in');
     if (doos.dataset.tab !== b.tab) {
       doos.dataset.tab = b.tab; const t = (f, ph, label, extra = '') => `<form class="toevoeg" data-form="${f}" style="margin-bottom:14px"><input id="b-nieuw" class="concept" aria-label="${label}" placeholder="${ph}" maxlength="100" autocomplete="off"><button class="knop vol">${ic('plus')}Toevoegen</button>${extra}</form>`;
-      doos.innerHTML = { lijst: `<div class="instel" id="b-kop"></div>${t('extra', 'Bijvoorbeeld 2 pakken melk of wc-papier', 'Los product toevoegen')}<div class="lijst2"><section class="kaart" id="b-lijst"></section><section class="kaart" id="b-zij"></section></div>`, voorraad: `${t('voorraad', 'Bijvoorbeeld 500 g kipfilet vriezer', 'Voorraad toevoegen', `<button type="button" class="knop" data-act="vrScan">${ic('scan')}Scannen</button>`)}<div class="menu" id="b-vr"></div>`, vast: `<p class="klein" style="margin-bottom:12px">Deze producten komen elke week vanzelf op je lijst. Handig voor ontbijt, lunch en drinken.</p>${t('vast', 'Bijvoorbeeld 2 l halfvolle melk', 'Vaste boodschap toevoegen')}<section class="kaart" id="b-vast"></section>` }[b.tab];
+      doos.innerHTML = { lijst: `<div class="instel" id="b-kop"></div>${t('extra', 'Bijvoorbeeld 2 pakken melk of wc-papier', 'Los product toevoegen')}<div class="lijst2"><section class="kaart" id="b-lijst"></section><section class="kaart" id="b-zij"></section></div>`, voorraad: `${t('voorraad', 'Bijvoorbeeld 500 g kipfilet vriezer', 'Voorraad toevoegen', `<button type="button" class="knop" data-act="vrScan">${ic('scan')}Scannen</button>`)}<div class="menu" id="b-vr"></div>`, vast: `<p class="klein" style="margin-bottom:12px">Deze producten komen elke week vanzelf op je lijst. Handig voor ontbijt, lunch en drinken.</p>${t('vast', 'Bijvoorbeeld 2 l halfvolle melk', 'Vaste boodschap toevoegen')}<section class="kaart" id="b-vast"></section>`, spullen: Spullen.vorm() }[b.tab];
     }
     this[b.tab]();
   },

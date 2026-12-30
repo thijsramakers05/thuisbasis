@@ -15,7 +15,7 @@ const IC = {
   halter: '<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>', maan: '<path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/>', stap: '<path d="M3 17l5-6 4 4 8-9M15 6h5v5"/>',
   samen: '<circle cx="8.500" cy="9" r="3.200"/><circle cx="16.500" cy="10" r="2.600"/><path d="M2.500 19c.6-3.500 3-5 6-5s5.400 1.500 6 5M16 15c2.800 0 4.800 1.200 5.400 4"/>',
   scan: '<path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M13.500 9v6M16 9v6"/>', camera: '<path d="M4 8h3.500l1.500-2.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.200"/>',
-  weg: '<path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13"/>', zoek: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l5 5"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>',
+  link: '<path d="M13 5h6v6M19 5l-9 9M17 14v5H5V7h5"/>', weg: '<path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13"/>', zoek: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l5 5"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>',
   lijst: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>', herhaal: '<path d="M4 12a7 7 0 0 1 12-5l3 3M20 12a7 7 0 0 1-12 5l-3-3M19 5v5h-5M5 19v-5h5"/>',
   ster: '<path d="M12 3.500l2.200 6.300 6.300 2.200-6.300 2.200L12 20.500l-2.200-6.300L3.500 12l6.300-2.200z"/>', slot: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   wiel: '<path d="M12 3l8 5.500-3 9.500H7L4 8.500z"/><path d="M12 8l3.500 2.500-1.300 4.500H9.800l-1.300-4.500z"/>', noot: '<path d="M6 3h9l4 4v14H6zM9 12h7M9 16h5"/>', speld: '<path d="M9 3h6l-1 6 3 3v2H7v-2l3-3zM12 14v7"/>', klok: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>', bel: '<path d="M6.500 17v-6a5.500 5.500 0 0 1 11 0v6l1.500 1.500H5zM10.500 21.500h3"/>', thuis: '<path d="M4 11l8-7 8 7v9H4z"/>',
@@ -31,7 +31,7 @@ const S = {
 const NAV = [['vandaag', 'Vandaag', 'zon'], ['week', 'Week', 'week'], ['eten', 'Eten', 'pan'], ['boodschappen', 'Lijst', 'kar'], ['ik', 'Ik', 'ik']];
 const inst = () => ({ naam: 'Thuisbasis', nooit: 'garnalen, kabeljauw, mosselen, inktvis, haring, makreel', apart: 'champignons', seinVries: true, seinTaak: true, winkel: 'ah', ...Store.haal('inst', 'algemeen') });
 /* Instellingen van één persoon. Slaapdoel en dergelijke stonden vroeger bij de gedeelde instellingen. */
-const eigen = () => { const i = Store.haal('inst', 'algemeen') || {}; return { slaapdoel: i.slaapdoel || 8, beweegdoel: i.beweegdoel || 30, seinGewoonte: i.seinGewoonte ?? true, gymbie: true, ...Store.haal('eigen', 'algemeen') }; };
+const eigen = () => { const i = Store.haal('inst', 'algemeen') || {}; return { slaapdoel: i.slaapdoel || 8, beweegdoel: i.beweegdoel || 30, seinGewoonte: i.seinGewoonte ?? true, seinSpul: true, gymbie: true, ...Store.haal('eigen', 'algemeen') }; };
 const anderNaam = () => Store.leden.find(l => l.id !== Store.ik)?.naam || '';
 
 /* ---------- tekenen: alleen vervangen wat echt veranderd is, met behoud van focus ---------- */

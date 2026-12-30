@@ -36,6 +36,7 @@ VIEWS.vandaag = {
     if (i.seinTaak && laat.length) sein.push(`<li>${ic('lijst')}<span>${laat.length === 1 ? `Nog open van eerder: ${esc(laat[0].titel)}` : `${laat.length} taken van eerder staan nog open`}</span><button data-act="taakVandaag">Naar vandaag</button></li>`);
     const gew = Store.lijst('gewoonte').sort((a, b) => a.op - b.op), log = Store.haal('glog', v)?.klaar || [], open = gew.filter(g => !log.includes(g.id));
     if (ik.seinGewoonte && nu >= 20 * 60 && open.length) sein.push(`<li>${ic('herhaal')}<span>Vandaag nog open: ${esc(open.map(g => g.naam.toLowerCase()).join(', '))}</span></li>`);
+    if (ik.seinSpul) sein.push(Spullen.sein());
     verf('v-sein', sein.join(''));
 
     /* kop met voortgang */
