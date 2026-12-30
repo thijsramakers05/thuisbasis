@@ -51,16 +51,19 @@ function getal(s) {
   s = s.trim(); let m;
   if (BREUK[s]) return BREUK[s];
   if ((m = s.match(/^(\d+)\s*([½¼¾⅓⅔])$/))) return +m[1] + BREUK[m[2]];
-  if ((m = s.match(/^(\d+)\/(\d+)$/))) return m[1] / m[2];
+  if ((m = s.match(/^(?:(\d+)\s+)?(\d+)\/(\d+)$/))) return +(m[1] || 0) + m[2] / m[3];
   return parseFloat(s.replace(',', '.'));
 }
 const ingCache = new Map();
 /* "500 g kipfilet" -> {n:500, u:'g', naam:'kipfilet'}; n is null als er geen hoeveelheid staat */
 function leesIng(regel) {
   if (ingCache.has(regel)) return ingCache.get(regel);
-  let s = String(regel).replace(/^[\s\-–•*·]+/, '').trim(), n = null, u = '';
-  const m = s.match(/^(\d+\s*[½¼¾⅓⅔]|\d+\/\d+|\d+(?:[.,]\d+)?|[½¼¾⅓⅔])\s*(.*)$/);
-  if (m) { n = getal(m[1]); s = m[2]; }
+  let s = String(regel).replace(/^[\s\-–•*·]+/, '').replace(/^(ca\.?|circa|ongeveer|±)\s+(?=\d)/i, '').trim(), n = null, u = '', keer = 1, p;
+  if ((p = s.match(/^(\d+)\s*[x×]\s*(?=\d)/i))) { keer = +p[1]; s = s.slice(p[0].length); }                                  // 2 x 400 g tomatenblokjes
+  s = s.replace(/^\d+(?:[.,]\d+)?\s*(?:-|–|à|tot)\s*(?=\d+(?:[.,]\d+)?\s*[a-z])/i, '');                                       // 2-3 eieren: de hoogste
+  if ((p = s.match(/^(.*[a-zà-ÿ)])[\s:(]+(\d+(?:[.,]\d+)?|[½¼¾])\s*([a-zë]+)?\)?$/i)) && !/^\d/.test(s) && (p[3] ? p[3].toLowerCase() in EENH : /^\d{1,2}$/.test(p[2]))) s = `${p[2]} ${p[3] || ''} ${p[1]}`; // kipfilet 300 g
+  const m = s.match(/^(\d+\s+\d\/\d|\d+\s*[½¼¾⅓⅔]|\d+\/\d+|\d+(?:[.,]\d+)?|[½¼¾⅓⅔])\s*(.*)$/);
+  if (m) { n = getal(m[1]) * keer; s = m[2]; if ((p = s.match(/^(pond|ons)\s+(.+)$/i))) { n *= p[1].toLowerCase() === 'pond' ? 500 : 100; s = 'g ' + p[2]; } }
   const w = s.match(/^([a-zA-Zë]+)\.?(\s+|$)(.*)$/);
   if (w && w[1].toLowerCase() in EENH && w[3]) { u = EENH[w[1].toLowerCase()]; s = w[3]; if (n === null) n = u === 'snuf' ? null : 1; }
   if (u === 'kg') { n *= 1000; u = 'g'; } if (u === 'l') { n *= 1000; u = 'ml'; } if (u === 'dl') { n *= 100; u = 'ml'; } if (u === 'cl') { n *= 10; u = 'ml'; }
@@ -83,19 +86,24 @@ const AFDREGELS = [
   [9, /diepvries|bevroren|friet|spinazie à la crème|\bijs(je|jes)?\b/], [10, /wc-?papier|toiletpapier|keukenrol|afwas|wasmiddel|schoonmaak|shampoo|tandpasta|vuilnis|zeep|deodorant|aluminium|bakpapier/],
   [5, /tomatenblokjes|tomatenpuree|passata|kokosmelk|bonen in|kidneybonen|zwarte bonen|kikkererwten|tonijn|linzen|kappertjes|olijven|teriyaki|sojasaus|ketjap|ketchup|mayo|mosterd|sambal|pesto|currypasta|maïs|bouillon|azijn|barbecuesaus/],
   [6, /olie|zout|peper(korrels)?$|poeder$|tacokruiden|komijn|kaneel|oregano|kerrie|kurkuma|kruiden|tijm|laurier|nootmuskaat|rozemarijn|masala|chilivlokken|gemalen koriander|gedroogde (munt|basilicum|peterselie|dille|bieslook)|suiker|bloem$|honing/],
-  [4, /pasta|spaghetti|penne|linguine|tagliatelle|rigatoni|lasagne|macaroni|rijst|noedel|couscous|gnocchi|wrap|taco|bulgur|quinoa|mie\b/],
+  [4, /pasta|spaghetti|penne|linguine|tagliatelle|rigatoni|lasagne|macaroni|rijst|noedel|couscous|gnocchi|wrap|taco|bulgur|quinoa|mie\b|risotto|mihoen|fusilli|farfalle|orzo|tortellini|ravioli|\bbloem\b|maizena|paneermeel|panko|nacho/],
   [1, /brood|bolletje|bollen\b|croissant|pita|ciabatta|naan|beschuit/],
-  [2, /kip|gehakt|biefstuk|rund|varken|spek|ham\b|worst|zalm|kabeljauw|vis\b|garnal|tofu|tempeh|burger|filet|falafel|shoarma|kalkoen/],
-  [3, /melk|yoghurt|kwark|kaas|parmezaan|feta|mozzarella|room|crème|boter|\bei\b|eieren|vla\b|skyr|philadelphia|zure room|halloumi|hummus/],
+  [2, /kip|gehakt|biefstuk|rund|varken|spek|ham\b|worst|zalm|kabeljauw|vis\b|garnal|tofu|tempeh|burger|filet|falafel|shoarma|kalkoen|bacon|pancetta|chorizo|salami|steak|entrecote|lams|schnitzel|gyros|kebab|gamba|mossel|inktvis|tilapia|makreel|haring|forel|slavink|karbonade|sucade|vega/],
+  [3, /melk|yoghurt|kwark|kaas|parmezaan|feta|mozzarella|room|crème|boter|\bei\b|eieren|vla\b|skyr|zuivel|kefir|creme fra|mascarpone|ricotta|burrata|cheddar|gouda|\bbrie\b|geiten|boursin|gorgonzola|paneer|pecorino|parmesan|philadelphia|zure room|halloumi|hummus/],
   [7, /havermout|muesli|cruesli|granola|pindakaas|jam|hagelslag|chips|noten|koek|chocola|reep|cracker|snoep/],
   [8, /koffie|thee\b|sap\b|cola|water\b|bier|wijn|frisdrank|limonade/],
-  [0, /ui\b|uien|knoflook|paprika|tomaat|tomaten|wortel|broccoli|courgette|spinazie|sla\b|komkommer|avocado|citroen|limoen|aardappel|krieltjes|bonen|champignon|andijvie|boerenkool|pompoen|prei|gember|koriander|basilicum|peterselie|bieslook|\bdille\b|\bmunt\b|appel|bana|groente|fruit|bloemkool|doperwt|koolsalade|venkel|radijs|bosui|peper|druiven|bes(sen)?\b|mango|sinaasappel/],
+  [0, /ui\b|uien|knoflook|paprika|tomaat|tomaten|wortel|broccoli|courgette|spinazie|sla\b|komkommer|avocado|citroen|limoen|aardappel|krieltjes|bonen|champignon|andijvie|boerenkool|pompoen|prei|gember|koriander|basilicum|peterselie|bieslook|\bdille\b|\bmunt\b|appel|bana|groente|fruit|bloemkool|doperwt|koolsalade|venkel|radijs|bosui|prei|aubergine|asperge|selderij|kool\b|spruit|witlof|taugé|paksoi|biet|sjalot|rucola|peultjes|sugarsnaps|kiwi|peper|druiven|bes(sen)?\b|mango|sinaasappel/],
+  // minder gewone namen, pas aan de beurt als hierboven niets past
+  [9, /visstick|kibbeling/], [1, /focaccia|tortilla|bagel|crouton|\bnaan|taco|deeg\b/], [4, /pappardelle|cannelloni|\bramen|\bgerst|polenta|kroepoek|gyoza|loempia|spliterwt|meel\b/],
+  [5, /saus\b|balsamico|salsa|harissa|tahin|\bmiso|boemboe|\bjus\b|mirin|dressing|aioli|tzatziki|guacamole|augurk|zilverui|atjar|kimchi|siroop|artisjok|kapucijner|\bdip\b/], [6, /\bgist\b|ras el hanout|zeewier|\bnori\b|vijfkruiden|kokos/],
+  [2, /drumstick|\beend|rib-?eye|su[ck]ade|riblap|stoofvlees|rosbief|carpaccio|tartaar|\bham|prosciutto|procureur|spare|pulled|saucij|pepperoni|konijn|pangasius|baars|heilbot|scampi|\bkrab|surimi|sardin|temp[eé]|seitan|quorn|vleesverv/], [3, /monchou|halvarine|ghee|camembert|manchego|moz+arel|h[uü]ttenk|eiwit\b|eidooier/],
+  [7, /rozijn|dadel|cranberr|pitten|sesam|pinda|amandel|walno|cashew/], [0, /edamame|erwt|haricots|boontjes|r[oö]sti|jalape|bro[ck]+ol|bimi|koolrabi|romaine|little gem|salade|paddenst|portobello|shii?take|zwam|\bmais|peen(tjes)?\b|pastinaak|roerbak|\bpeer\b|peren|ananas|aardbei|frambo|perzik|abriko/],
 ];
 const afdVan = naam => { const s = naam.toLowerCase(); const r = AFDREGELS.find(([, re]) => re.test(s)); return AFDELINGEN[r ? r[0] : 11]; };
 const plekVan = naam => { const a = AFDELINGEN.indexOf(afdVan(naam)); return a === 9 ? 'Vriezer' : [0, 2, 3].includes(a) ? 'Koelkast' : 'Kast'; };
 
 /* Is dit een kruid of specerij? "Rode peper" en "roomkaas met kruiden" dus niet. */
-const isKruid = naam => /\b(paprika|chili|knoflook|uien|gember|kerrie|koriander)poeder\b|komijn|kaneel|kurkuma|kardemom|laurier|nootmuskaat|masala|chilivlokken|\b(oregano|tijm|rozemarijn|kerrie|basilicum|peterselie|koriander|bieslook|munt|dille|salie|kruidnagels?|steranijs|sumak|saffraan)$|^(\S+ )?\S*kruiden$|^((zwarte|witte) )?peper$|^(peper en )?zout$/i.test(naam.replace(/\(.*?\)|,.*$/g, '').trim());
+const isKruid = naam => /\b(paprika|chili|knoflook|uien|gember|kerrie|koriander)poeder\b|komijn|kaneel|kurkuma|kardemom|laurier|nootmuskaat|masala(?!\s*(pasta|saus))|chilivlokken|cayenne|vijfkruiden|ras el hanout|za.?atar|five spice|karwij|venkelzaad|mosterdzaad|fenegriek|piment\b|aromat\b|jeneverbes|\b(steranijs|anijs|dragon|kervel|marjolein|majoraan|lavas|oregano|tijm|rozemarijn|kerrie|basilicum|peterselie|koriander|bieslook|munt|dille|salie|kruidnagels?|steranijs|sumak|saffraan)$|^(\S+ )?\S*kruiden$|^((zwarte|witte|gemalen|versgemalen|vers gemalen) )?peper$|^citroenpeper$|^(peper en )?(zee)?zout$|^zout en peper$/i.test(naam.replace(/\(.*?\)|,.*$/g, '').trim());
 
 /* ---------- vrije invoer: "tandarts di 16u, elke ma wo 7u gym, melk kopen" ---------- */
 const TELW = { een: 1, twee: 2, drie: 3, vier: 4, vijf: 5, zes: 6, zeven: 7, acht: 8, negen: 9, tien: 10, elf: 11, twaalf: 12 };

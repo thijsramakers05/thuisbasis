@@ -71,7 +71,7 @@ ACT.herstel = () => dialoog(inst().gestart ? 'Back-up terugzetten' : 'Gegevens o
   addEventListener('online', bijwerken); addEventListener('focus', () => { if (Date.now() - Store.laatst > 5000) bijwerken(); });
   setInterval(() => { if (!document.hidden && Store.ik && Date.now() - Store.laatst > (S.view === 'boodschappen' ? 8000 : 25000)) bijwerken(); }, 4000);
   setInterval(() => { if (!document.hidden && !$('.blok.sleep')) teken(); }, 60000);
-  Store.bij(() => { if (!$('.blok.sleep')) teken(); Gymbie.sync(); }); Store.bijFout(t => toast(t));
+  Store.bij(() => { if (!$('.blok.sleep')) teken(); Gymbie.sync(); receptenBij(); }); Store.bijFout(t => toast(t));
 
   if (VIEWS[location.hash.slice(1)]) S.view = location.hash.slice(1);
   Store.start(); Installeer.start();
