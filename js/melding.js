@@ -56,7 +56,7 @@ const Melding = (() => {
   function keus(x, w = wens()) { const v = x.soort === 'agenda' ? w.mPunt[punt(x)] : x.meld?.[Store.ik]; return v === 'geen' || (Number.isFinite(v) && v >= 0 && v <= 1440) ? v : null; }
   function vanzelf(x, w = wens()) {
     if (x.soort === 'training' || !w.mAfspraak) return null;
-    if (x.soort === 'agenda' ? w.mUit.includes(x.abo) : !w.mPlan || (x.herhaal?.length && !w.mHerhaal) || (x.door && x.door !== Store.ik && !x.samen)) return null; // een plan van een huisgenoot alleen als jullie het samen doen
+    if (x.soort === 'agenda' ? w.mUit.includes(x.abo) : !w.mPlan || (x.herhaal?.length && !w.mHerhaal)) return null;
     return WOORD.find(([re]) => re.test(x.titel || ''))?.[1] ?? w.mVooraf;
   }
   const vooraf = (x, w) => { const k = keus(x, w); return k === 'geen' ? null : k ?? vanzelf(x, w); };
@@ -111,10 +111,10 @@ const meldTekst = v => (MELDKEUS.find(([k]) => k === (v ?? 'geen'))?.[1] || `${v
 const meldVanzelf = x => `Vanzelf: ${meldTekst(Melding.vanzelf(x))}`;
 const meldVeld = (x, uitleg = '') => `<div>${veld(anderNaam() ? 'Melding voor jou' : 'Melding', `<select name="meld" id="f-meld">${opties([['', x.soort === 'training' ? 'Geen melding' : meldVanzelf(x)], ...MELDKEUS.filter(([k]) => x.soort !== 'training' || k !== 'geen')], Melding.keus(x) ?? '')}</select>`)}${uitleg || Melding.stand() !== 'aan' ? `<p class="klein" style="padding-top:6px">${uitleg}${Melding.stand() === 'aan' ? '' : `${uitleg ? ' ' : ''}Op dit toestel staan meldingen uit. Je krijgt ze op toestellen waar je ze hebt aangezet.`}</p>` : ''}</div>`;
 const meldLees = fd => { const v = fd.get('meld'); return !v ? null : v === 'geen' ? v : +v; };
-/* Bij een blok of training staat de keuze per persoon, want die delen jullie. */
+/* De keuze staat per persoon, want een gezamenlijke afspraak delen jullie. */
 const meldBij = (x, v) => { const m = { ...x.meld }; if (v === null) delete m[Store.ik]; else m[Store.ik] = v; return Object.keys(m).length ? m : null; };
 /* Tijdens het typen laten zien wat er vanzelf gebeurt: bij "bellen" iets anders dan bij "tandarts" */
-TYP.meldBlok = () => { const f = $('#dlg form')?.elements, o = $('#f-meld option[value=""]'); if (o) o.textContent = meldVanzelf({ soort: 'blok', titel: f.titel.value, herhaal: $$('#dlg [name=her]:checked'), samen: f.samen.checked, door: $('#f-titel').dataset.door || Store.ik }); };
+TYP.meldBlok = () => { const f = $('#dlg form')?.elements, o = $('#f-meld option[value=""]'); if (o) o.textContent = meldVanzelf({ soort: 'blok', titel: f.titel.value, herhaal: $$('#dlg [name=her]:checked') }); };
 
 /* ---------- scherm ---------- */
 const MELDFOUT = {

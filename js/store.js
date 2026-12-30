@@ -2,11 +2,14 @@
 /* Opslag. Alles staat eerst op dit apparaat en gaat daarna naar Supabase (tabel tb_items), dus Thuisbasis
    opent meteen en werkt ook zonder internet. Eén vorm: (soort, id, gegevens).
    - GEDEELD hoort bij het huis, PRIVE bij één persoon.
+   - PLAN (afspraken, taken en trainingen) is van jou alleen en staat bij je eigen dingen, met de soort voor de id: eigen/blok.x.
+     Alleen een afspraak waar "samen" bij staat hoort bij het huis: blok/x. De rest van de app merkt daar niets van.
    - Gewijzigde dingen staan in 'vuil' tot ze verstuurd zijn. Bij een botsing wint wie het laatst iets wijzigde. */
 
 const Store = (() => {
   const GEDEELD = ['blok', 'taak', 'training', 'recept', 'menu', 'week', 'extra', 'vast', 'voorraad', 'vink', 'winkel', 'inst', 'spul'];
   const PRIVE = ['gewoonte', 'glog', 'dag', 'wiel', 'notitie', 'eigen'];
+  const PLAN = ['blok', 'taak', 'training'];
   const ALLE = [...GEDEELD, ...PRIVE], PLEK = 'thuisbasis.gegevens';
   const mem = {}, vuil = new Map();
   const luisteraars = new Set(), foutLuisteraars = new Set();
@@ -62,7 +65,35 @@ const Store = (() => {
       const eind = rijen.at(-1)?.op; if (rijen.length < 1000 || eind === vanaf) break; vanaf = eind;
     }
     if (hoogste !== cursor || !geladen) { cursor = hoogste; geladen = true; wijzig = true; }
-    if (wijzig) bewaar();
+    apart(); if (wijzig) bewaar();
+  }
+
+  /* ---------- planning: van jou of van jullie samen ---------- */
+  const vanSamen = (k, v) => k === 'blok' && !!v?.samen;
+  /* Van wie is iets dat nog bij het huis staat? Zonder naam, of van iemand die hier niet meedoet: van wie het dashboard begon. */
+  const vanMij = v => { const wie = v.van || v.door, maker = leden.find(l => l.maker)?.id || Wolk.ik; return (leden.some(l => l.id === wie) ? wie : maker) === Wolk.ik; };
+  function geef(k) {
+    const uit = [], p = k + '.'; if (!PLAN.includes(k)) return [...mem[k]].map(([id, v]) => ({ ...v, id }));
+    for (const [id, v] of mem[k]) if (vanSamen(k, v) || (vanMij(v) && !mem.eigen.has(p + id))) uit.push({ ...v, id });
+    for (const [id, v] of mem.eigen) if (id.startsWith(p) && !vanSamen(k, mem[k].get(id.slice(p.length)))) uit.push({ ...v, id: id.slice(p.length) });
+    return uit;
+  }
+  function vind(k, id) {
+    const v = mem[k].get(id); if (!PLAN.includes(k) || vanSamen(k, v)) return v || null;
+    return mem.eigen.get(`${k}.${id}`) || (v && vanMij(v) ? v : null);
+  }
+  /* Zet iets op de goede plek en haalt het van de andere plek weg */
+  function leg(k, id, v) {
+    if (!PLAN.includes(k)) return zet(k, id, v);
+    const p = `${k}.${id}`, samen = vanSamen(k, v); if (v) samen ? zet(k, id, v) : zet('eigen', p, v);
+    if (!samen && mem[k].has(id)) zet(k, id, null); if ((samen || !v) && mem.eigen.has(p)) zet('eigen', p, null);
+  }
+  /* Tot 30 december 2026 stond de hele planning bij het huis. Wat van jou alleen is gaat naar je eigen dingen. Dit blijft staan, want
+     een toestel met een oudere versie kan er weer iets bij zetten. Alleen direct na het ophalen, anders wint iets ouds van iets nieuws. */
+  function apart() {
+    for (const k of PLAN) for (const [id, v] of [...mem[k]]) if (!vanSamen(k, v) && vanMij(v)) k === 'training' && mem.eigen.has(`${k}.${id}`) ? zet(k, id, null) : leg(k, id, v);
+    /* Bij het gezamenlijke weekmenu stond soms waarom: met de naam van een eigen afspraak erin. */
+    for (const [d, m] of [...mem.menu]) { const r = m.reden || '', n = r.startsWith('Snel klaar, want ') ? 'Snel klaar op een drukke avond' : r.replace(' op je trainingsdag', ''); if (n !== r) zet('menu', d, { ...m, reden: n }); }
   }
   const GOEDID = /^[\w.~:@+-]{1,120}$/;
   const rij = p => { const i = p.indexOf('/'), soort = p.slice(0, i), id = p.slice(i + 1), v = mem[soort].get(id), prive = PRIVE.includes(soort); return { huis_id: prive ? null : huis, user_id: prive ? Wolk.ik : null, soort, id, data: v || null, weg: !v }; };
@@ -129,14 +160,15 @@ const Store = (() => {
     lidWeg: id => metStand(Wolk.rpc('tb_lid_weg', { p_user: id })),
     verlaat: () => metStand(Wolk.rpc('tb_verlaat')),
     code: () => Wolk.rpc('tb_code'),
-    lijst: k => [...mem[k]].map(([id, v]) => ({ ...v, id })),
-    haal: (k, id) => mem[k].has(id) ? { ...mem[k].get(id), id } : null,
-    zet(k, id, v) { const { id: _, ...rest } = v; zet(k, id, rest); return id; },
-    wijzig(k, id, deel) { const { id: _, ...rest } = { ...(mem[k].get(id) || {}), ...deel }; zet(k, id, rest); return id; },
-    weg(k, id) { if (mem[k].has(id)) zet(k, id, null); },
+    lijst: geef,
+    haal(k, id) { const v = vind(k, id); return v ? { ...v, id } : null; },
+    zet(k, id, v) { const { id: _, ...rest } = v; leg(k, id, rest); return id; },
+    wijzig(k, id, deel) { const { id: _, ...rest } = { ...(vind(k, id) || {}), ...deel }; leg(k, id, rest); return id; },
+    weg(k, id) { if (vind(k, id)) leg(k, id, null); },
     /* Voert f uit en geeft een functie terug die alles weer terugzet. */
     actie(f) { logboek = new Map(); try { f(); } finally { var l = logboek; logboek = null; } return () => l.forEach(([k, id, oud]) => zet(k, id, oud)); },
-    alles: () => Object.fromEntries(ALLE.map(k => [k, Object.fromEntries(mem[k])])),
+    /* Voor de back-up. Wat een ander met een oudere versie bij het huis zette, hoort daar niet in. */
+    alles: () => Object.fromEntries(ALLE.map(k => [k, Object.fromEntries([...mem[k]].filter(([, v]) => !PLAN.includes(k) || vanSamen(k, v) || vanMij(v)))])),
     bij: f => luisteraars.add(f), bijFout: f => foutLuisteraars.add(f),
   };
 })();

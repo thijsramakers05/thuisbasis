@@ -24,15 +24,16 @@ const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}<
 
 const ACT = {}, WIJZIG = {}, TYP = {}, VIEWS = {};
 const S = {
-  view: 'vandaag', week: maandagVan(vandaag()), herkend: null,
+  view: 'vandaag', week: maandagVan(vandaag()), weekDeel: 'alles', herkend: null,
   eten: { tab: 'menu', week: maandagVan(vandaag()), zoek: '', soort: '', idee: null, wens: '' },
   bood: { tab: 'lijst', bereik: 'week' }, ik: { tab: 'wiel', not: null },
 };
 const NAV = [['vandaag', 'Vandaag', 'zon'], ['week', 'Week', 'week'], ['eten', 'Eten', 'pan'], ['boodschappen', 'Lijst', 'kar'], ['ik', 'Ik', 'ik']];
-const inst = () => ({ naam: 'Thuisbasis', nooit: 'garnalen, kabeljauw, mosselen, inktvis, haring, makreel', apart: 'champignons', seinVries: true, seinTaak: true, winkel: 'ah', ...Store.haal('inst', 'algemeen') });
+const inst = () => ({ naam: 'Thuisbasis', nooit: 'garnalen, kabeljauw, mosselen, inktvis, haring, makreel', apart: 'champignons', seinVries: true, winkel: 'ah', ...Store.haal('inst', 'algemeen') });
 /* Instellingen van één persoon. Slaapdoel en dergelijke stonden vroeger bij de gedeelde instellingen. */
-const eigen = () => { const i = Store.haal('inst', 'algemeen') || {}; return { slaapdoel: i.slaapdoel || 8, beweegdoel: i.beweegdoel || 30, seinGewoonte: i.seinGewoonte ?? true, seinSpul: true, gymbie: true, ...Store.haal('eigen', 'algemeen') }; };
+const eigen = () => { const i = Store.haal('inst', 'algemeen') || {}; return { slaapdoel: i.slaapdoel || 8, beweegdoel: i.beweegdoel || 30, seinGewoonte: i.seinGewoonte ?? true, seinTaak: i.seinTaak ?? true, seinSpul: true, gymbie: true, ...Store.haal('eigen', 'algemeen') }; };
 const anderNaam = () => Store.leden.find(l => l.id !== Store.ik)?.naam || '';
+const metAnder = () => Store.leden.length > 2 ? 'iedereen in huis' : anderNaam() || 'de ander';
 
 /* ---------- tekenen: alleen vervangen wat echt veranderd is, met behoud van focus ---------- */
 function verf(id, html) {
@@ -88,16 +89,12 @@ function dagItems(d) {
     if (b.herhaal?.length) { if (d >= b.datum && b.herhaal.includes(w) && !(b.uitz || []).includes(d)) uit.push({ ...b, soort: 'blok', datum: d, basis: b.datum, gedaan: (b.klaar || []).includes(d) }); }
     else if (b.datum === d) uit.push({ ...b, soort: 'blok' });
   }
-  for (const t of Store.lijst('training')) if (t.datum === d) { const x = trainingItem(t); if (x) uit.push(x); }
+  for (const t of Store.lijst('training')) if (t.datum === d) uit.push(trainingItem(t));
   uit.push(...Agenda.op(d));
   return uit.sort((a, b) => (a.tijd || '99').localeCompare(b.tijd || '99'));
 }
-/* Een training uit Gymbie. Is hij gedaan, dan tellen de echte begintijd en duur. Van een ander kun je hem alleen bekijken. */
-const mijnTraining = t => !t.van || t.van === Store.ik;
-function trainingItem(t) {
-  const lid = mijnTraining(t) ? null : Store.lid(t.van), echt = t.gedaan && t.echt; if (!lid && !mijnTraining(t)) return null;
-  return { ...t, soort: 'training', titel: lid ? `${lid.naam || 'Huisgenoot'}: ${t.naam}` : t.naam, kijk: !!lid, tijd: echt ? t.echt : t.tijd, duur: (echt && t.echtDuur) || t.duur || 70 };
-}
+/* Een training uit Gymbie. Is hij gedaan, dan tellen de echte begintijd en duur. */
+const trainingItem = t => { const echt = t.gedaan && t.echt; return { ...t, soort: 'training', titel: t.naam, tijd: echt ? t.echt : t.tijd, duur: (echt && t.echtDuur) || t.duur || 70 }; };
 const vastItem = i => i.bron === 'apple' || !!i.kijk;
 const takenOp = d => Store.lijst('taak').filter(t => t.datum === d);
 const klusjes = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -113,21 +110,22 @@ ACT.blokVink = el => {
 /* ---------- blok maken en wijzigen ---------- */
 const DUREN = [15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 480];
 function blokDialoog(b, taakId) {
-  const nieuw = !b.id, her = b.herhaal || [], duren = DUREN.includes(b.duur || 60) ? DUREN : [...DUREN, b.duur].sort((x, y) => x - y);
+  const nieuw = !b.id, her = b.herhaal || [], mijn = !b.samen || !b.door || b.door === Store.ik, duren = DUREN.includes(b.duur || 60) ? DUREN : [...DUREN, b.duur].sort((x, y) => x - y);
   if (vastItem(b)) return dialoog(b.titel, `<p>${esc(hoofdletter(kort(b.datum)))}, ${b.tijd} tot ${naarTijd(Math.min(1439, naarMin(b.tijd) + b.duur))}</p><p class="let">${ic('slot')}Deze afspraak komt straks uit Apple Agenda. Wijzigen doe je daar.</p>`);
   dialoog(nieuw ? 'Inplannen' : 'Blok wijzigen', `
-    ${veld('Wat', `<input name="titel" id="f-titel" value="${esc(b.titel || '')}" required maxlength="120" data-typ="meldBlok"${b.door ? ` data-door="${esc(b.door)}"` : ''}>`)}
+    ${veld('Wat', `<input name="titel" id="f-titel" value="${esc(b.titel || '')}" required maxlength="120" data-typ="meldBlok">`)}
+    ${!mijn ? `<input type="hidden" name="samen" value="1"><p class="let">${ic('samen')}<span>${esc(Store.lid(b.door)?.naam || 'Een huisgenoot')} heeft dit in jullie gezamenlijke agenda gezet.</span></p>` : Store.leden.length > 1 || b.samen ? veld('Wie ziet dit?', `<select name="samen" id="f-samen">${opties([['', 'Alleen ik'], ['1', `Samen met ${metAnder()}`]], b.samen ? '1' : '')}</select>`) : ''}
     <div class="g3">${veld('Dag', `<input type="date" name="datum" id="f-datum" value="${b.datum}" required>`)}${veld('Begint om', `<input type="time" name="tijd" id="f-tijd" value="${b.tijd || '09:00'}" required>`)}${veld('Duurt', `<select name="duur" id="f-duur">${opties(duren.map(x => [x, duurTekst(x)]), b.duur || 60)}</select>`)}</div>
     <div><p class="klein" id="f-her">Elke week herhalen op</p><div class="dagkies" role="group" aria-labelledby="f-her">${[1, 2, 3, 4, 5, 6, 0].map(i => `<label><input type="checkbox" name="her" value="${i}"${her.includes(i) ? ' checked' : ''} data-typ="meldBlok"><span>${DAGK[i]}</span></label>`).join('')}</div></div>
     ${her.length && !nieuw ? veld('Wijziging geldt voor', `<select name="geldt" id="f-geldt">${opties([['een', 'Alleen ' + dagNaam(b.datum)], ['alle', 'Elke keer']], 'een')}</select>`) : ''}
     ${meldVeld({ ...b, soort: 'blok' })}
-    <label class="ch"><input type="checkbox" name="samen"${b.samen ? ' checked' : ''} data-typ="meldBlok">Samen${anderNaam() ? ' met ' + esc(anderNaam()) : ''}</label>
     ${veld('Notitie', `<textarea name="tekst" id="f-tekst" rows="2">${esc(b.tekst || '')}</textarea>`)}
     <div class="rij">${nieuw ? '' : `<button type="button" class="knop gevaar" data-act="blokWeg" data-id="${b.id}" data-d="${b.datum}">${ic('weg')}Verwijderen</button>`}<button class="knop vol duw">Opslaan</button></div>`,
   (fd) => {
     const titel = fd.get('titel').trim(); if (!titel) { $('#f-titel').focus(); return false; }
     const v = { titel, datum: fd.get('datum') || b.datum, tijd: fd.get('tijd') || '09:00', duur: +fd.get('duur'), herhaal: fd.getAll('her').map(Number), samen: !!fd.get('samen'), tekst: fd.get('tekst').trim(), meld: meldBij(b, meldLees(fd)) };
-    doe(nieuw ? `${titel} staat op ${dagNaam(v.datum)}` : 'Opgeslagen', () => {
+    const ookBij = v.samen && Store.leden.length > 1 ? `, ook bij ${metAnder()}` : '';
+    doe(nieuw ? `${titel} staat op ${dagNaam(v.datum)}${ookBij}` : `Opgeslagen${v.samen !== !!b.samen ? ookBij || '. Alleen jij ziet dit nu.' : ''}`, () => {
       if (taakId) Store.weg('taak', taakId);
       if (nieuw) return Store.zet('blok', nieuwId(), { ...v, door: Store.ik });
       const oud = Store.haal('blok', b.id);
@@ -141,11 +139,11 @@ ACT.blokWeg = el => {
   doe(een ? `${b.titel} vervalt ${dagNaam(d)}` : `${b.titel} verwijderd`, () => een ? Store.wijzig('blok', id, { uitz: [...(b.uitz || []), d] }) : Store.weg('blok', id));
 };
 ACT.blokOpen = el => { const { id, d, s } = el.dataset; if (s === 'training') return trainingDialoog(id); const b = dagItems(d).find(x => x.id === id && x.soort === s); if (b) s === 'agenda' ? agendaDialoog(b) : blokDialoog(b); };
-ACT.blokNieuw = el => blokDialoog({ datum: el.dataset.d || vandaag(), tijd: el.dataset.t || naarTijd(Math.min(22 * 60, Math.ceil((nuMin() + 1) / 30) * 30)), duur: 60 });
+ACT.blokNieuw = el => blokDialoog({ samen: S.view === 'week' && S.weekDeel === 'samen', datum: el.dataset.d || vandaag(), tijd: el.dataset.t || naarTijd(Math.min(22 * 60, Math.ceil((nuMin() + 1) / 30) * 30)), duur: 60 });
 function trainingDialoog(id) {
   const t = Store.haal('training', id), x = trainingItem(t), oef = (t.oefeningen || []).length ? `<ul class="regels">${t.oefeningen.map(o => `<li>${esc(o)}</li>`).join('')}</ul>` : '', dag = esc(hoofdletter(dagNaam(t.datum)));
   const naarGymbie = `<a class="knop" href="${GYMBIE}" target="_blank" rel="noopener">${ic('halter')}Open Gymbie</a>`;
-  if (x.kijk || (t.van && t.gedaan)) return dialoog(x.titel, `<p>${dag}${x.tijd ? ' om ' + x.tijd : ''}, ${duurTekst(x.duur)}.${t.gedaan ? ' Gedaan.' : ''}</p>${oef}<div class="rij">${naarGymbie}</div>`);
+  if (t.van && t.gedaan) return dialoog(x.titel, `<p>${dag}${x.tijd ? ' om ' + x.tijd : ''}, ${duurTekst(x.duur)}.${t.gedaan ? ' Gedaan.' : ''}</p>${oef}<div class="rij">${naarGymbie}</div>`);
   dialoog(t.naam, `<p>${dag}. De dag komt uit je weekschema in Gymbie, de tijd kies je hier. Volgende weken nemen die tijd en melding over.</p>${oef}
     <div class="g2">${veld('Begint om', `<input type="time" name="tijd" id="f-tijd" value="${t.tijd || ''}">`)}${veld('Duurt', `<select name="duur" id="f-duur">${opties(DUREN.concat(t.duur || 70).filter((x, i, a) => a.indexOf(x) === i).sort((a, b) => a - b).map(x => [x, duurTekst(x)]), t.duur || 70)}</select>`)}</div>
     ${meldVeld(x)}

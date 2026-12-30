@@ -4,8 +4,8 @@
 -- Onderaan staat een zelftest die zichzelf terugdraait. Gaat daar iets mis, dan wordt niets van dit bestand bewaard.
 --
 -- Werking:
---  - Een huis heeft één of meer leden. Wat gedeeld is (planning, taken, eten, boodschappen) hoort bij het huis.
---  - Wat privé is (gewoontes, slaap, levenswiel, notities) hoort bij één persoon. Ook huisgenoten kunnen daar niet bij.
+--  - Een huis heeft één of meer leden. Wat gedeeld is (eten, boodschappen, gezamenlijke agenda) hoort bij het huis.
+--  - Wat privé is (planning, taken, gewoontes, slaap, levenswiel, notities) hoort bij één persoon. Ook huisgenoten kunnen daar niet bij.
 --  - Meedoen kan alleen met een code die 24 uur geldt en één keer werkt.
 
 -- 1. Tabellen

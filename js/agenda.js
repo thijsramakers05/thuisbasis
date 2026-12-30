@@ -144,11 +144,11 @@ const Agenda = (() => {
 
   /* Afspraken op een dag, in dezelfde vorm als een blok. Alleen om te bekijken. */
   function op(d) {
-    const c = cache(), l = lijst(), merk = l.map(a => [a.id, a.naam, a.eten, a.link].join()).join('|') + '|' + Object.keys(c.per).length;
+    const c = cache(), l = lijst(), merk = l.map(a => [a.id, a.naam, a.eten, a.samen, a.link].join()).join('|') + '|' + Object.keys(c.per).length;
     if (!perDag || perDag.merk !== merk) {
       perDag = { merk, dagen: new Map() };
       for (const a of l) { const x = c.per[a.id]; if (!x || x.link !== a.link) continue; const van = naam(a);
-        x.items.forEach((i, n) => { for (let y = i.d, k = 0; y <= (i.e || i.d) && k < 400; y = plus(y, 1), k++) { if (!perDag.dagen.has(y)) perDag.dagen.set(y, []); perDag.dagen.get(y).push({ id: `${a.id}.${n}`, abo: a.id, soort: 'agenda', bron: 'agenda', kijk: true, titel: i.t, datum: y, tijd: i.u || null, duur: i.m || 0, plek: i.p || '', agenda: van, van: i.d, tot: i.e || i.d, eten: !!a.eten }); } }); }
+        x.items.forEach((i, n) => { for (let y = i.d, k = 0; y <= (i.e || i.d) && k < 400; y = plus(y, 1), k++) { if (!perDag.dagen.has(y)) perDag.dagen.set(y, []); perDag.dagen.get(y).push({ id: `${a.id}.${n}`, abo: a.id, soort: 'agenda', bron: 'agenda', kijk: true, titel: i.t, datum: y, tijd: i.u || null, duur: i.m || 0, plek: i.p || '', agenda: van, van: i.d, tot: i.e || i.d, eten: !!a.eten, samen: a.samen }); } }); }
     }
     return perDag.dagen.get(d) || [];
   }

@@ -33,7 +33,7 @@ VIEWS.vandaag = {
     const sein = [];
     if (i.seinVries) for (const o of ontdooien()) sein.push(`<li>${ic('vries')}<span>Haal ${esc(o.naam)} uit de vriezer voor ${o.wanneer}: ${esc(o.recept)}</span><button data-act="ontdooid" data-id="${esc(o.ids.join(','))}">Gedaan</button></li>`);
     const laat = Store.lijst('taak').filter(t => !t.gedaan && t.datum && t.datum < v);
-    if (i.seinTaak && laat.length) sein.push(`<li>${ic('lijst')}<span>${laat.length === 1 ? `Nog open van eerder: ${esc(laat[0].titel)}` : `${laat.length} taken van eerder staan nog open`}</span><button data-act="taakVandaag">Naar vandaag</button></li>`);
+    if (ik.seinTaak && laat.length) sein.push(`<li>${ic('lijst')}<span>${laat.length === 1 ? `Nog open van eerder: ${esc(laat[0].titel)}` : `${laat.length} taken van eerder staan nog open`}</span><button data-act="taakVandaag">Naar vandaag</button></li>`);
     const gew = Store.lijst('gewoonte').sort((a, b) => a.op - b.op), log = Store.haal('glog', v)?.klaar || [], open = gew.filter(g => !log.includes(g.id));
     if (ik.seinGewoonte && nu >= 20 * 60 && open.length) sein.push(`<li>${ic('herhaal')}<span>Vandaag nog open: ${esc(open.map(g => g.naam.toLowerCase()).join(', '))}</span></li>`);
     if (ik.seinSpul) sein.push(Spullen.sein());
@@ -51,7 +51,7 @@ VIEWS.vandaag = {
 
     /* hoofd leegmaken */
     verf('v-snelknop', S.herkend ? '' : `<button class="vb" data-act="snelVb">bel mam za 10u</button><button class="vb" data-act="snelVb">elke dag 18u wandelen</button><span class="duw"></span><button class="knop vol" data-act="snelSorteer">Sorteren</button>`);
-    verf('v-herken', S.herkend ? `<p class="klein">Zo heb ik het gelezen. Klopt een soort niet, pas hem dan aan.</p>${S.herkend.map((h, n) => `<div class="herken"><select aria-label="Soort" data-wijzig="herkenSoort" data-id="${n}" id="hs${n}">${opties(HSOORT, h.soort)}</select><div><b>${esc(h.titel)}</b><div class="klein">${esc(herkenTekst(h))}</div></div><button class="ico" data-act="herkenWeg" data-id="${n}" aria-label="Weglaten">${ic('kruis')}</button></div>`).join('')}<div class="rij"><button class="knop vol" data-act="herkenOk">${S.herkend.length === 1 ? 'Toevoegen' : `Alle ${S.herkend.length} toevoegen`}</button><button class="knop" data-act="herkenStop">Terug</button></div>` : '');
+    verf('v-herken', S.herkend ? `<p class="klein">Zo heb ik het gelezen. Klopt een soort niet, pas hem dan aan.</p>${S.herkend.map((h, n) => `<div class="herken"><select aria-label="Soort" data-wijzig="herkenSoort" data-id="${n}" id="hs${n}">${opties(HSOORT.filter(x => x[0] !== 'samen' || Store.leden.length > 1), h.soort)}</select><div><b>${esc(h.titel)}</b><div class="klein">${esc(herkenTekst(h))}</div></div><button class="ico" data-act="herkenWeg" data-id="${n}" aria-label="Weglaten">${ic('kruis')}</button></div>`).join('')}<div class="rij"><button class="knop vol" data-act="herkenOk">${S.herkend.length === 1 ? 'Toevoegen' : `Alle ${S.herkend.length} toevoegen`}</button><button class="knop" data-act="herkenStop">Terug</button></div>` : '');
 
     /* dagplan, per dagdeel */
     const los = tv.filter(t => !t.gedaan), zonder = items.filter(x => !x.tijd && !x.kijk), heel = items.filter(x => x.soort === 'agenda' && !x.tijd), regel = x => {
@@ -75,7 +75,7 @@ VIEWS.vandaag = {
     verf('v-taken', taken.map(taakRegel).join('') || '<li class="leeg">Alles is gedaan.</li>');
 
     /* training */
-    const tr = items.filter(x => x.soort === 'training' && !x.kijk), mijn = Store.lijst('training').filter(mijnTraining), volgende = mijn.filter(t => t.datum > v && !t.gedaan).sort((a, b) => a.datum.localeCompare(b.datum))[0];
+    const tr = items.filter(x => x.soort === 'training'), mijn = Store.lijst('training'), volgende = mijn.filter(t => t.datum > v && !t.gedaan).sort((a, b) => a.datum.localeCompare(b.datum))[0];
     verf('v-training', `<div class="kop"><h2>${ic('halter')}Training</h2><span class="klein">Gymbie</span></div>` + (tr.length ? tr.map(t => `<div class="regel" style="border:0;padding:0"><button class="gerecht num" style="flex:1" data-act="blokOpen" data-id="${t.id}" data-d="${v}" data-s="training">${esc(t.naam)}</button>${vinkje('blokVink', t.gedaan, t.naam, `data-id="${t.id}" data-d="${v}" data-s="training"`)}</div><p class="feiten">${t.tijd ? `<span><b>${t.tijd}</b></span>` : ''}<span>${duurTekst(t.duur || 70)}</span></p><p class="klein">${esc((t.oefeningen || []).join(', '))}</p>`).join('') : mijn.length ? '<p class="gerecht num">Rustdag</p>' : `<p class="leeg">${!ik.gymbie ? 'Trainingen uit Gymbie staan uit. Zet ze aan bij Instellingen.' : Gymbie.stand === 'leeg' ? 'Nog geen weekschema in Gymbie. Maak daar een schema, dan staan je trainingen hier vanzelf.' : Gymbie.stand === 'fout' ? 'Gymbie lezen lukt nu niet. Het wordt vanzelf opnieuw geprobeerd.' : 'Je trainingen worden opgehaald.'}</p>`)
       + (volgende ? `<p class="klein" style="margin-top:auto">Daarna: ${esc(volgende.naam)}, ${dagNaam(volgende.datum)}</p>` : ''));
 
@@ -126,10 +126,10 @@ ACT.gewBeheer = () => {
 };
 
 /* ---------- snel toevoegen ---------- */
-const HSOORT = [['blok', 'Afspraak'], ['taak', 'Taak'], ['boodschap', 'Boodschap'], ['gewoonte', 'Gewoonte'], ['notitie', 'Notitie']];
-const herkenTekst = h => h.soort === 'blok' ? (h.herhaal?.length ? `elke ${h.herhaal.length === 7 ? 'dag' : h.herhaal.map(i => DAGK[i]).join(', ')}` : dagNaam(h.datum || vandaag())) + ` om ${h.tijd || '09:00'}, ${duurTekst(h.duur || 60)}` : h.soort === 'taak' ? (h.datum ? dagNaam(h.datum) : 'zonder datum') : { boodschap: 'op de boodschappenlijst', gewoonte: 'elke dag af te vinken', notitie: 'bij je notities' }[h.soort];
+const HSOORT = [['blok', 'Afspraak'], ['samen', 'Afspraak samen'], ['taak', 'Taak'], ['boodschap', 'Boodschap'], ['gewoonte', 'Gewoonte'], ['notitie', 'Notitie']];
+const herkenTekst = h => ['blok', 'samen'].includes(h.soort) ? (h.herhaal?.length ? `elke ${h.herhaal.length === 7 ? 'dag' : h.herhaal.map(i => DAGK[i]).join(', ')}` : dagNaam(h.datum || vandaag())) + ` om ${h.tijd || '09:00'}, ${duurTekst(h.duur || 60)}` : h.soort === 'taak' ? (h.datum ? dagNaam(h.datum) : 'zonder datum') : { boodschap: 'op de boodschappenlijst', gewoonte: 'elke dag af te vinken', notitie: 'bij je notities' }[h.soort];
 function voegToe(h) {
-  if (h.soort === 'blok') Store.zet('blok', nieuwId(), { titel: h.titel, datum: h.datum || vandaag(), tijd: h.tijd || '09:00', duur: h.duur || 60, herhaal: h.herhaal || [], door: Store.ik });
+  if (h.soort === 'blok' || h.soort === 'samen') Store.zet('blok', nieuwId(), { samen: h.soort === 'samen', titel: h.titel, datum: h.datum || vandaag(), tijd: h.tijd || '09:00', duur: h.duur || 60, herhaal: h.herhaal || [], door: Store.ik });
   if (h.soort === 'taak') Store.zet('taak', nieuwId(), { titel: h.titel, datum: h.datum || null, gedaan: false, op: Date.now() });
   if (h.soort === 'boodschap') { const g = leesIng(h.titel); Store.zet('extra', nieuwId(), { ...g, naam: g.naam.toLowerCase(), afd: afdVan(g.naam), klaar: false }); }
   if (h.soort === 'gewoonte') Store.zet('gewoonte', nieuwId(), { naam: h.titel, op: 99 });

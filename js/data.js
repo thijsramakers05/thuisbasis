@@ -139,9 +139,9 @@ function voorbeelden() {
   const week = ['taco-bowl', 'quesadillas', 'turkse-pasta', 'linzencurry', 'zalm-pasta', 'kipburger', 'risotto'], i0 = (dow(v) + 6) % 7;
   week.forEach((r, i) => {
     const d = plus(ma, i);
-    if (i === i0) voeg('menu', d, { recept: 'creamy-pasta', personen: 2, reden: 'Veel eiwit op je trainingsdag' });
+    if (i === i0) voeg('menu', d, { recept: 'creamy-pasta', personen: 2, reden: 'Veel eiwit' });
     else if (i === i0 + 1) voeg('menu', d, { recept: 'spinaziepasta', personen: 2, reden: 'Je hebt nog rundergehakt in de vriezer' });
-    else if (i === i0 + 2) voeg('menu', d, { recept: 'biefstuk-noedels', personen: 2, reden: 'Snel klaar, want Padel om 20:00' });
+    else if (i === i0 + 2) voeg('menu', d, { recept: 'biefstuk-noedels', personen: 2, reden: 'Snel klaar op een drukke avond' });
     else voeg('menu', d, { recept: r, personen: 2, gekookt: i < i0 });
   });
   voeg('week', ma, { dagen: 7, eiwit: true, snel: false, budget: false, max: 60, nieuw: 1 });

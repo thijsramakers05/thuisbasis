@@ -34,11 +34,11 @@ ACT.ontdooid = el => doe('Verplaatst naar de koelkast', () => el.dataset.id.spli
 /* Wat vraagt deze dag: de voorkeur van de dag of week, een drukke avond, een training */
 function dagWens(d) {
   const w = weekInst(maandagVan(d)), pref = Store.haal('menu', d)?.pref || 'auto', items = dagItems(d).filter(x => x.soort !== 'agenda' || x.eten);
-  const druk = items.find(x => x.tijd && naarMin(x.tijd) + (x.soort === 'training' ? x.duur : 0) >= 17.5 * 60 && naarMin(x.tijd) < 21 * 60), training = items.some(x => x.soort === 'training' && !x.kijk);
+  const druk = items.find(x => x.tijd && naarMin(x.tijd) + (x.soort === 'training' ? x.duur : 0) >= 17.5 * 60 && naarMin(x.tijd) < 21 * 60), training = items.some(x => x.soort === 'training');
   return { w, pref, druk, training, wilE: pref === 'eiwit' || (pref === 'auto' && (w.eiwit || training)), wilS: pref === 'snel' || (pref === 'auto' && !!(w.snel || druk)), wilB: pref === 'budget' || (pref === 'auto' && w.budget) };
 }
 function stelVoor(d, niet = []) {
-  const ma = maandagVan(d), { w, pref, druk, training, wilE, wilS, wilB } = dagWens(d);
+  const ma = maandagVan(d), { w, pref, druk, wilE, wilS, wilB } = dagWens(d);
   const gebruikt = new Set(); for (let i = -7; i <= 7; i++) if (i) { const x = Store.haal('menu', plus(d, i)); if (x?.recept && !x.uit) gebruikt.add(x.recept); }
   const soortBij = n => { const x = Store.haal('menu', plus(d, n)); return x?.recept ? Store.haal('recept', x.recept)?.soort : null; }, buur = [soortBij(-1), soortBij(1)];
   const nieuwAl = weekDagen(ma).filter(x => x !== d).filter(x => { const y = Store.haal('menu', x); const r = y?.recept && Store.haal('recept', y.recept); return r && !r.eigen; }).length;
@@ -52,8 +52,8 @@ function stelVoor(d, niet = []) {
     if (wilE) p += ((r.eiwit || 25) - 38) / 7; if (wilS) p += (28 - r.min) / 7; if (wilB) p += (8 - (r.kosten || 8)) / 1.4; if (pref === 'licht') p += (700 - (kcal(r) || 700)) / 90;
     return { r, p, inHuis };
   }).sort((a, b) => b.p - a.p);
-  const k = lijst[0]; if (!k) return null;
-  const reden = !k.r.eigen ? 'Nieuw om te proberen' : wilS && k.r.min <= 25 ? (druk && pref === 'auto' ? `Snel klaar, want ${druk.titel} om ${druk.tijd}` : 'Snel klaar') : k.inHuis ? `Je hebt nog ${k.inHuis.naam} ${k.inHuis.plek === 'Vriezer' ? 'in de vriezer' : 'in huis'}` : wilE && k.r.eiwit >= 40 ? (training ? 'Veel eiwit op je trainingsdag' : 'Veel eiwit') : wilB && k.r.kosten <= 7 ? 'Goedkoop' : gebruikt.has(k.r.id) ? 'Weinig keus, dus al eens gegeten' : 'Al een week niet gegeten';
+  const k = lijst[0]; if (!k) return null; // de reden is voor iedereen in huis te lezen, dus daar komt niets uit je eigen planning in
+  const reden = !k.r.eigen ? 'Nieuw om te proberen' : wilS && k.r.min <= 25 ? (druk && pref === 'auto' ? (druk.samen ? `Snel klaar, jullie hebben ${druk.titel} om ${druk.tijd}` : 'Snel klaar op een drukke avond') : 'Snel klaar') : k.inHuis ? `Je hebt nog ${k.inHuis.naam} ${k.inHuis.plek === 'Vriezer' ? 'in de vriezer' : 'in huis'}` : wilE && k.r.eiwit >= 40 ? 'Veel eiwit' : wilB && k.r.kosten <= 7 ? 'Goedkoop' : gebruikt.has(k.r.id) ? 'Weinig keus, dus al eens gegeten' : 'Al een week niet gegeten';
   return { recept: k.r.id, reden };
 }
 /* Was dit gerecht al gekookt? Dan gaat precies terug wat er toen uit de voorraad is gehaald. */
@@ -131,7 +131,7 @@ VIEWS.eten = {
     const kost = thuis.reduce((n, x) => n + (kostVoor(x.r, x.m.personen) || 0), 0), ei = thuis.map(x => x.r.eiwit).filter(Boolean);
     verf('e-tot', `<div><span class="mono">Thuis eten</span><b class="num">${thuis.length}<small> / ${dagen.length}</small></b></div><div><span class="mono">Eiwit per avond</span><b class="num">${ei.length ? Math.round(ei.reduce((a, b) => a + b) / ei.length) : '–'}<small> gram</small></b></div><div><span class="mono">Geschatte kosten</span><b class="num">${euro(kost)}</b></div><div><span class="mono">Budget</span>${w.max ? `<b class="num">${euro(w.max).replace(',00', '')} <small>${kost > w.max ? `${euro(kost - w.max)} erboven` : `nog ${euro(w.max - kost)}`}</small></b><div class="balk" role="img" aria-label="${euro(kost)} van ${euro(w.max)}"><i style="width:${Math.min(100, kost / w.max * 100)}%${kost > w.max ? ';background:var(--rood)' : ''}"></i></div>` : '<p class="klein">Vul hierboven een bedrag in.</p>'}</div>`);
     verf('e-menu', dagen.map(d => {
-      const m = Store.haal('menu', d) || {}, r = gerecht(d), it = dagItems(d), tr = it.filter(x => x.soort === 'training').sort((a, b) => a.kijk - b.kijk)[0];
+      const m = Store.haal('menu', d) || {}, r = gerecht(d), it = dagItems(d), tr = it.find(x => x.soort === 'training');
       const p = m.personen || 2;
       return `<li class="mrij ${d === v ? 'v' : ''} ${d < v ? 'over' : ''}"><div class="mdag"><span class="mono">${DAGK[dow(d)]}</span><b class="num">${dat(d).getDate()}</b></div>
         <div class="mwat">${m.uit ? '<p class="gerecht num">Niet thuis</p>' : r ? `<button class="gerecht num" data-act="recept" data-id="${r.id}" data-d="${d}" data-p="${p}">${esc(r.naam)}</button>${erbijRegel(d, r, m)}` : '<p class="leeg">Nog niets gekozen</p>'}
