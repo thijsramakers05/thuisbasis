@@ -21,16 +21,13 @@ const weekInst = ma => ({ dagen: 7, eiwit: false, snel: false, budget: false, ni
 const menuDagen = ma => weekDagen(ma).slice(0, weekInst(ma).dagen);
 const PREF = { auto: 'Volgens de week', eiwit: 'Veel eiwit', snel: 'Snel klaar', budget: 'Goedkoop', licht: 'Licht' };
 
-/* Vlees of vis dat nog in de vriezer ligt voor vandaag of morgen */
-function ontdooien() {
-  const uit = [];
-  for (const [d, wanneer] of [[vandaag(), 'vanavond'], [plus(vandaag(), 1), 'morgen']]) {
-    const m = Store.haal('menu', d), r = m?.recept && !m.uit && !m.gekookt && Store.haal('recept', m.recept); if (!r) continue;
-    const v = Store.lijst('voorraad').filter(x => x.plek === 'Vriezer' && afdVan(x.naam) === AFDELINGEN[2] && r.ing.some(i => sleutel(leesIng(i).naam) === sleutel(x.naam)));
-    if (v.length) uit.push({ naam: v.map(x => x.naam).join(' en '), ids: v.map(x => x.id), wanneer, recept: r.naam });
-  }
-  return uit;
+/* Vlees of vis dat nog in de vriezer ligt voor het avondeten van een dag */
+function vriesVoor(d) {
+  const m = Store.haal('menu', d), r = m?.recept && !m.uit && !m.gekookt && Store.haal('recept', m.recept); if (!r) return null;
+  const v = Store.lijst('voorraad').filter(x => x.plek === 'Vriezer' && afdVan(x.naam) === AFDELINGEN[2] && r.ing.some(i => sleutel(leesIng(i).naam) === sleutel(x.naam)));
+  return v.length ? { naam: v.map(x => x.naam).join(' en '), ids: v.map(x => x.id), recept: r.naam, vb: !!m.vb || v.every(x => x.vb) } : null;
 }
+const ontdooien = () => [[vandaag(), 'vanavond'], [plus(vandaag(), 1), 'morgen']].map(([d, wanneer]) => ({ ...vriesVoor(d), wanneer })).filter(o => o.ids);
 ACT.ontdooid = el => doe('Verplaatst naar de koelkast', () => el.dataset.id.split(',').forEach(id => Store.wijzig('voorraad', id, { plek: 'Koelkast' })));
 
 /* ---------- voorstellen ---------- */

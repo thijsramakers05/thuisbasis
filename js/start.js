@@ -19,6 +19,7 @@ ACT.instellingen = () => {
     ${veld(apartMij() ? `Lust jij niet, ${esc(ander)} wel` : `Lust ${esc(ander)} niet, jij wel`, `<input name="apart" id="f-apart" value="${esc(i.apart)}">`)}
     ${veld('Slaapdoel in uren', `<input type="number" name="slaapdoel" id="f-sd" min="4" max="12" step="0.5" value="${e.slaapdoel}">`)}
     <div><h3>Seintjes bovenaan Vandaag</h3>${c('seinVries', 'Vlees of vis uit de vriezer halen', i.seinVries)}${c('seinTaak', 'Taken die zijn blijven liggen', i.seinTaak)}${c('seinGewoonte', "Gewoontes die 's avonds nog open staan", e.seinGewoonte)}</div>
+    <div><h3>Meldingen</h3><p class="klein">${Melding.stand() === 'aan' ? 'Staan aan op dit toestel.' : 'Krijg een seintje op je telefoon, ook als Thuisbasis dicht is.'}</p><div class="rij" style="padding-top:8px"><button type="button" class="knop" data-act="meldingen">Meldingen instellen</button></div></div>
     <div><h3>Gymbie</h3>${c('gymbie', 'Mijn trainingen uit Gymbie laten zien', e.gymbie)}<p class="klein">${gym} Alleen het schema, de namen en de tijden worden gebruikt.</p></div>
     <div><h3>Agenda's</h3><p class="klein">${Agenda.lijst().length ? 'Je bent geabonneerd op ' + esc(Agenda.lijst().map(Agenda.naam).join(', ')) + '.' : 'Laat wedstrijden, een rooster of een andere agenda zien in Vandaag en Week.'}</p><div class="rij" style="padding-top:8px"><button type="button" class="knop" data-act="agendaLijst">Agenda's beheren</button></div></div>
     <div>${samenBlok()}</div>
@@ -68,11 +69,11 @@ ACT.herstel = () => dialoog(inst().gestart ? 'Back-up terugzetten' : 'Gegevens o
   /* Gelijk lopen: bij openen, bij terugkomen, en zolang het scherm open is regelmatig. In de winkel vaker. */
   const bijwerken = () => { Store.sync(); Gymbie.sync(); Agenda.sync(); };
   addEventListener('pagehide', () => { notKlaar(); Store.vastleggen(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { notKlaar(); Store.vastleggen(); if (Store.wacht) Store.sync(); } else { teken(); bijwerken(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { notKlaar(); Store.vastleggen(); Melding.nu(); if (Store.wacht) Store.sync(); } else { teken(); bijwerken(); } });
   addEventListener('online', bijwerken); addEventListener('focus', () => { if (Date.now() - Store.laatst > 5000) bijwerken(); });
   setInterval(() => { if (!document.hidden && Store.ik && Date.now() - Store.laatst > (S.view === 'boodschappen' ? 8000 : 25000)) bijwerken(); }, 4000);
   setInterval(() => { if (!document.hidden && !$('.blok.sleep')) teken(); }, 60000);
-  Store.bij(() => { if (!$('.blok.sleep')) teken(); Gymbie.sync(); Agenda.sync(); receptenBij(); }); Store.bijFout(t => toast(t));
+  Store.bij(() => { if (!$('.blok.sleep')) teken(); Gymbie.sync(); Agenda.sync(); receptenBij(); Melding.straks(); }); Store.bijFout(t => toast(t));
 
   if (VIEWS[location.hash.slice(1)]) S.view = location.hash.slice(1);
   Store.start(); Installeer.start();

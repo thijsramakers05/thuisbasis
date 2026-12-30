@@ -148,12 +148,12 @@ const Agenda = (() => {
     if (!perDag || perDag.merk !== merk) {
       perDag = { merk, dagen: new Map() };
       for (const a of l) { const x = c.per[a.id]; if (!x || x.link !== a.link) continue; const van = naam(a);
-        x.items.forEach((i, n) => { for (let y = i.d, k = 0; y <= (i.e || i.d) && k < 400; y = plus(y, 1), k++) { if (!perDag.dagen.has(y)) perDag.dagen.set(y, []); perDag.dagen.get(y).push({ id: `${a.id}.${n}`, soort: 'agenda', bron: 'agenda', kijk: true, titel: i.t, datum: y, tijd: i.u || null, duur: i.m || 0, plek: i.p || '', agenda: van, van: i.d, tot: i.e || i.d, eten: !!a.eten }); } }); }
+        x.items.forEach((i, n) => { for (let y = i.d, k = 0; y <= (i.e || i.d) && k < 400; y = plus(y, 1), k++) { if (!perDag.dagen.has(y)) perDag.dagen.set(y, []); perDag.dagen.get(y).push({ id: `${a.id}.${n}`, abo: a.id, soort: 'agenda', bron: 'agenda', kijk: true, titel: i.t, datum: y, tijd: i.u || null, duur: i.m || 0, plek: i.p || '', agenda: van, van: i.d, tot: i.e || i.d, eten: !!a.eten }); } }); }
     }
     return perDag.dagen.get(d) || [];
   }
   const volgende = a => { const x = cache().per[a.id], v = vandaag(); return x?.link === a.link ? x.items.find(i => (i.e || i.d) > v || (i.e || i.d) === v && (!i.u || naarMin(i.u) + i.m > nuMin())) : null; };
-  return { lijst, naam, maakLink, haal, zet, sync, op, volgende, stand: a => cache().per[a.id]?.stand || 'nog niet' };
+  return { lijst, naam, maakLink, haal, zet, sync, op, volgende, geladen: a => { const x = cache().per[a.id]; return x?.link === a.link && (x.stand === 'ok' || x.items.length > 0); }, stand: a => cache().per[a.id]?.stand || 'nog niet' };
 })();
 
 const AGENDAFOUT = {
@@ -191,7 +191,7 @@ async function bewaarAgenda(a, fd) {
 ACT.agendaWeg = el => { const a = Agenda.lijst().find(x => x.id === el.dataset.id), n = Agenda.naam(a); sluit(); doe(`${n} verwijderd`, () => Store.weg(a.samen ? 'inst' : 'eigen', a.id)); };
 ACT.agendaSql = () => dialoog('Nog één stap', `<p>Je abonnement is bewaard. Supabase moet nog leren om agenda-links op te halen. Dat hoeft maar één keer en gaat het makkelijkst op je laptop.</p>
   <ol class="stappen"><li>Kopieer de tekst met de knop hieronder.</li><li>Open <a href="${SQLPLEK}" target="_blank" rel="noopener">de SQL Editor van Supabase</a>, plak de tekst en klik op Run.</li><li>Staat er dat de zelftest goed is? Klik dan hier op Klaar.</li></ol>
-  <div class="rij"><button type="button" class="knop" data-act="sqlKopie" data-id="agenda">Kopieer de tekst</button><button type="button" class="knop vol duw" data-act="agendaKlaar">Klaar</button></div>`);
+  <div class="rij"><button type="button" class="knop" data-act="sqlKopie" data-id="agenda.sql">Kopieer de tekst</button><button type="button" class="knop vol duw" data-act="agendaKlaar">Klaar</button></div>`);
 ACT.agendaKlaar = async el => {
   el.disabled = true; el.textContent = 'Even ophalen…'; await Agenda.sync(true); if (!el.isConnected) return;
   if (Agenda.lijst().some(a => Agenda.stand(a) === 'sql')) { el.disabled = false; el.textContent = 'Klaar'; return toast('Nog niet gelukt. Wacht een minuut en probeer het nog eens.'); } ACT.agendaLijst();

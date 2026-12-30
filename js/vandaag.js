@@ -128,7 +128,7 @@ ACT.gewBeheer = () => {
 const HSOORT = [['blok', 'Afspraak'], ['taak', 'Taak'], ['boodschap', 'Boodschap'], ['gewoonte', 'Gewoonte'], ['notitie', 'Notitie']];
 const herkenTekst = h => h.soort === 'blok' ? (h.herhaal?.length ? `elke ${h.herhaal.length === 7 ? 'dag' : h.herhaal.map(i => DAGK[i]).join(', ')}` : dagNaam(h.datum || vandaag())) + ` om ${h.tijd || '09:00'}, ${duurTekst(h.duur || 60)}` : h.soort === 'taak' ? (h.datum ? dagNaam(h.datum) : 'zonder datum') : { boodschap: 'op de boodschappenlijst', gewoonte: 'elke dag af te vinken', notitie: 'bij je notities' }[h.soort];
 function voegToe(h) {
-  if (h.soort === 'blok') Store.zet('blok', nieuwId(), { titel: h.titel, datum: h.datum || vandaag(), tijd: h.tijd || '09:00', duur: h.duur || 60, herhaal: h.herhaal || [] });
+  if (h.soort === 'blok') Store.zet('blok', nieuwId(), { titel: h.titel, datum: h.datum || vandaag(), tijd: h.tijd || '09:00', duur: h.duur || 60, herhaal: h.herhaal || [], door: Store.ik });
   if (h.soort === 'taak') Store.zet('taak', nieuwId(), { titel: h.titel, datum: h.datum || null, gedaan: false, op: Date.now() });
   if (h.soort === 'boodschap') { const g = leesIng(h.titel); Store.zet('extra', nieuwId(), { ...g, naam: g.naam.toLowerCase(), afd: afdVan(g.naam), klaar: false }); }
   if (h.soort === 'gewoonte') Store.zet('gewoonte', nieuwId(), { naam: h.titel, op: 99 });

@@ -35,7 +35,7 @@ const Installeer = (() => {
     } catch (e) { console.warn('Werken zonder internet staat uit', e.message); }
   }
   return {
-    start, los,
+    start, los, iphone,
     balk: stil => wacht ? '<p class="voorbeeld">Er is een nieuwe versie van Thuisbasis. <button data-act="vernieuw">Vernieuwen</button></p>'
       : !stil && !los() && !gezien() ? `<p class="voorbeeld">Zet Thuisbasis als app op ${iphone ? 'je beginscherm' : windows ? 'je laptop' : 'dit apparaat'}. <button data-act="installeer">${vraag ? 'Installeren' : 'Zo werkt het'}</button><button data-act="hintWeg">Niet nu</button></p>` : '',
     blok: () => los() ? '<p class="klein">Thuisbasis draait hier als app.</p>' : '<button type="button" class="knop" data-act="installeer">Installeer als app</button>',

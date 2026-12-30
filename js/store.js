@@ -120,7 +120,7 @@ const Store = (() => {
     start() { if (Wolk.ik) { lees(); sync(); } else modus = 'uit'; meld(); },
     sync, get laatst() { return laatst; }, vastleggen() { if (timer) schrijf(); },
     async login(email, ww) { await Wolk.login(email, ww); wisGeheugen(); modus = 'laden'; lees(); meld(); await sync(); },
-    async uitloggen(toch) { if (vuil.size && !toch) await sync(); if (vuil.size && !toch) return false; Wolk.uitloggen(); vergeet(); modus = 'uit'; meld(); return true; },
+    async uitloggen(toch) { if (vuil.size && !toch) await sync(); if (vuil.size && !toch) return false; await Melding.uit(); Wolk.uitloggen(); vergeet(); modus = 'uit'; meld(); return true; },
     nieuwHuis: naam => metStand(Wolk.rpc('tb_nieuw', { p_naam: naam })),
     meedoen: (code, naam) => metStand(Wolk.rpc('tb_meedoen', { p_code: code, p_naam: naam })),
     zetNaam: naam => metStand(Wolk.rpc('tb_naam', { p_naam: naam })),

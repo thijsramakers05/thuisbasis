@@ -1,9 +1,9 @@
 'use strict';
 /* Zorgt dat Thuisbasis meteen opent en ook zonder internet werkt. De versie wordt bij het online zetten ingevuld. */
-const VERSIE = '8df6bda980';
+const VERSIE = '21cbb83c14';
 const CACHE = 'thuisbasis-' + VERSIE, LETTERS = 'thuisbasis-letters';
 const BESTANDEN = ['index.html', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
-  ...['weergave', 'lib', 'data', 'voeding', 'wolk', 'store', 'kern', 'gymbie', 'agenda', 'vandaag', 'week', 'eten', 'boodschappen', 'streep', 'scan', 'ik', 'deur', 'installeer', 'start'].map(n => `js/${n}.js`)];
+  ...['weergave', 'lib', 'data', 'voeding', 'wolk', 'store', 'kern', 'gymbie', 'agenda', 'melding', 'vandaag', 'week', 'eten', 'boodschappen', 'streep', 'scan', 'ik', 'deur', 'installeer', 'start'].map(n => `js/${n}.js`)];
 const BASIS = new URL('./', self.location).href;
 
 /* Alles of niets: een leeg of ontbrekend bestand houdt de nieuwe versie tegen. */
@@ -20,6 +20,20 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
   await self.clients.claim();
 })()));
 self.addEventListener('message', e => { if (e.data === 'nu') self.skipWaiting(); });
+
+/* Meldingen: tonen wat de server stuurt, en bij een tik Thuisbasis openen bij Vandaag. */
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data.json(); } catch { /* dan een algemene tekst: de iPhone wil dat elke melding iets laat zien */ }
+  e.waitUntil(self.registration.showNotification(d.titel || 'Thuisbasis', { body: d.tekst || (d.titel ? '' : 'Er is iets nieuws.'), tag: d.tag || 'thuisbasis', icon: BASIS + 'icons/icon-192.png', lang: 'nl' }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const c = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).find(x => x.url.startsWith(BASIS));
+    if (c) try { c.postMessage('vandaag'); return await c.focus(); } catch { /* dan een nieuw venster */ }
+    return self.clients.openWindow(BASIS + '#vandaag');
+  })());
+});
 
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url); if (r.method !== 'GET') return;

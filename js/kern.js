@@ -69,7 +69,9 @@ let toastTimer = null, toastFn = null;
 function toast(tekst, terug, knop = 'Ongedaan maken') {
   const t = $('#toast'); clearTimeout(toastTimer); toastFn = terug || null;
   t.textContent = tekst; if (terug) { const b = document.createElement('button'); b.textContent = knop; b.dataset.act = 'toastKnop'; t.append(b); }
-  toastTimer = setTimeout(() => { t.textContent = ''; }, terug ? 7000 : 3500);
+  /* Staat er een venster open, dan ligt dat boven de melding: laat hem daar ook zien. */
+  const d = $('#dlg'); let k = $('#dlg-toast'); if (d.open) { if (!k) { k = document.createElement('p'); k.id = 'dlg-toast'; k.setAttribute('role', 'status'); d.append(k); } k.textContent = tekst; }
+  toastTimer = setTimeout(() => { t.textContent = ''; $('#dlg-toast')?.remove(); }, terug ? 7000 : 3500);
 }
 ACT.toastKnop = () => { const f = toastFn; $('#toast').textContent = ''; toastFn = null; f?.(); };
 const doe = (tekst, f) => { const terug = Store.actie(f); if (tekst) toast(tekst, terug); return terug; };
@@ -126,9 +128,9 @@ function blokDialoog(b, taakId) {
     const v = { titel, datum: fd.get('datum') || b.datum, tijd: fd.get('tijd') || '09:00', duur: +fd.get('duur'), herhaal: fd.getAll('her').map(Number), samen: !!fd.get('samen'), tekst: fd.get('tekst').trim() };
     doe(nieuw ? `${titel} staat op ${dagNaam(v.datum)}` : 'Opgeslagen', () => {
       if (taakId) Store.weg('taak', taakId);
-      if (nieuw) return Store.zet('blok', nieuwId(), v);
+      if (nieuw) return Store.zet('blok', nieuwId(), { ...v, door: Store.ik });
       const oud = Store.haal('blok', b.id);
-      if (oud.herhaal?.length && fd.get('geldt') === 'een') { Store.wijzig('blok', b.id, { uitz: [...(oud.uitz || []), b.datum] }); Store.zet('blok', nieuwId(), { ...v, herhaal: [] }); }
+      if (oud.herhaal?.length && fd.get('geldt') === 'een') { Store.wijzig('blok', b.id, { uitz: [...(oud.uitz || []), b.datum] }); Store.zet('blok', nieuwId(), { ...v, herhaal: [], door: oud.door }); }
       else Store.zet('blok', b.id, { ...oud, ...v, datum: oud.herhaal?.length && v.herhaal.length ? (v.datum !== b.datum ? v.datum : oud.datum) : v.datum, vb: false });
     });
   });

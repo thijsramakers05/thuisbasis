@@ -200,3 +200,8 @@ label.ch { display: flex; gap: 10px; align-items: center; min-height: 44px; font
 .bestand { position: relative; cursor: pointer } .bestand input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; min-height: 0; padding: 0; cursor: pointer; font-size: 0 } .bestand:focus-within { outline: 2px solid var(--goud); outline-offset: 2px } .keuzes .klein { flex-basis: 100% }
 .dl .toevoeg { padding: 0; display: flex } .toevoeg:has([data-act=vrScan]) { flex-wrap: wrap } .toevoeg:has([data-act=vrScan]) input { flex: 1 1 220px; width: auto }
 .agendaknop { margin-top: 12px } details.klein summary { cursor: pointer; font-weight: 600; min-height: 32px; align-content: center } details.klein ul { margin: 6px 0 0; padding-inline-start: 18px; display: grid; gap: 6px; list-style: disc }
+#dlg-toast { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%; translate: -50% 0; z-index: 60; margin: 0; width: max-content; max-width: calc(100vw - 32px); background: light-dark(#1b1e33, #262a44); color: #f2f3fb; border: 1px solid #ffffff2e; border-radius: 22px; padding: 12px 20px; font-weight: 600; box-shadow: 0 14px 40px #0008 }
+/* meldingen */
+#m-stand { display: grid; gap: 12px } #m-stand p { margin: 0 } .mkeus { display: grid; gap: 4px; border-top: 1px solid var(--lijn); padding-top: 12px } .mkeus p { margin: 0 }
+.mrij { display: flex; gap: 12px; align-items: center } .mrij .ch { flex: 1; min-width: 0 } .mrij input[type=time] { width: 118px; flex: none } .mrij select { width: 158px; flex: none } .msub { padding-inline-start: 30px } .msub label.ch span { overflow-wrap: anywhere }
+.mkeus:has(.mrij .ch input:not(:checked)) :is(.msub, .mrij > input, .mrij > select) { display: none }
