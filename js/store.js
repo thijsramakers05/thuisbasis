@@ -7,7 +7,7 @@
    - Gewijzigde dingen staan in 'vuil' tot ze verstuurd zijn. Bij een botsing wint wie het laatst iets wijzigde. */
 
 const Store = (() => {
-  const GEDEELD = ['blok', 'taak', 'training', 'recept', 'menu', 'week', 'extra', 'vast', 'voorraad', 'vink', 'winkel', 'inst', 'spul'];
+  const GEDEELD = ['blok', 'taak', 'training', 'recept', 'menu', 'week', 'extra', 'vast', 'voorraad', 'vink', 'winkel', 'inst', 'spul', 'koop'];
   const PRIVE = ['gewoonte', 'glog', 'dag', 'wiel', 'notitie', 'eigen'];
   const PLAN = ['blok', 'taak', 'training'];
   const ALLE = [...GEDEELD, ...PRIVE], PLEK = 'thuisbasis.gegevens';

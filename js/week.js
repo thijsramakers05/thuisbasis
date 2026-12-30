@@ -27,7 +27,7 @@ VIEWS.week = {
     const koppen = dagen.map(d => {
       const m = Store.haal('menu', d), r = m?.recept && Store.haal('recept', m.recept), los = op(d).filter(x => !x.tijd), tk = samen ? [] : takenOp(d).filter(t => !t.gedaan);
       return `<div class="dk ${d === v ? 'v' : ''}"><span class="mono">${DAGK[dow(d)]}</span><b class="num">${dat(d).getDate()}</b>
-        <button class="eten" data-act="menuKies" data-id="${d}"><span>${m?.uit ? 'Niet thuis' : r ? esc(r.naam) : 'Avondeten kiezen'}</span></button>
+        <button class="eten" data-act="menuKies" data-id="${d}"><span>${m?.uit ? 'Niet thuis' : r ? esc(r.naam) : 'Avondeten kiezen'}</span>${!m?.uit && kokTekst(m) ? `<small>${esc(kokTekst(m))}</small>` : ''}</button>
         ${los.map(x => `<button class="los" data-act="blokOpen" data-id="${x.id}" data-d="${d}" data-s="${x.soort}">${esc(x.titel)}${x.kijk ? '' : d < v ? ': niet gedaan' : ': kies een tijd'}</button>`).join('')}${tk.map(t => `<button class="los taak" data-act="taakOpen" data-id="${t.id}">${esc(t.titel)}</button>`).join('')}</div>`;
     }).join('');
     const kol = dagen.map(d => `<div class="dag ${d === v ? 'v' : ''}" data-dag="${d}" style="height:${(TOT - VAN) * UUR}px">${d === v && nuMin() >= VAN * 60 ? `<span class="nulijn" style="top:${(nuMin() / 60 - VAN) * UUR}px"></span>` : ''}${banen(op(d).filter(x => x.tijd)).map(blokHtml).join('')}</div>`).join('');

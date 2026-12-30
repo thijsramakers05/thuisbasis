@@ -65,9 +65,9 @@ VIEWS.vandaag = {
     /* avondeten */
     const m = Store.haal('menu', v), r = gerecht(v);
     verf('v-eten', `<div class="kop"><h2>${ic('pan')}Avondeten</h2>${r && !m.uit ? `<span class="klein">${m.personen || 2} personen</span>` : ''}</div>` + (m?.uit ? `<p class="gerecht num">Niet thuis</p><p class="klein">${esc(m.uit === true ? 'Vandaag wordt er niet gekookt.' : m.uit)}</p><div class="rij" style="margin-top:auto"><button class="knop" data-act="menuKies" data-id="${v}">${ic('pen')}Aanpassen</button></div>` : r ? `
-      <button class="gerecht num" data-act="recept" data-id="${r.id}" data-d="${v}" data-p="${m.personen || 2}">${esc(r.naam)}</button>${erbijRegel(v, r, m)}${feiten(r, m.personen)}${apartRegel(r)}${nogHalen(v)}
+      <button class="gerecht num" data-act="recept" data-id="${r.id}" data-d="${v}" data-p="${m.personen || 2}">${esc(r.naam)}</button>${erbijRegel(v, r, m)}${feiten(r, m.personen)}${kokKeus('v', v, m)}${apartRegel(r)}${nogHalen(v)}
       <div class="rij" style="margin-top:auto"><button class="knop ${m.gekookt ? '' : 'vol'}" data-act="gekookt" data-id="${v}">${ic('vink')}${m.gekookt ? 'Gekookt' : 'Is gekookt'}</button>${m.gekookt ? '' : `<button class="knop" data-act="menuWissel" data-id="${v}">${ic('wissel')}Iets anders</button><button class="knop" data-act="menuKies" data-id="${v}">${ic('zoek')}Zelf kiezen</button><button class="knop" data-act="menuLeeg" data-id="${v}">${ic('weg')}Weghalen</button>`}</div>`
-      : `<p class="leeg">Nog geen gerecht voor vandaag.</p><div class="rij" style="margin-top:auto"><button class="knop vol" data-act="menuWissel" data-id="${v}">Stel iets voor</button><button class="knop" data-act="menuKies" data-id="${v}">Zelf kiezen</button></div>`));
+      : `<p class="leeg">Nog geen gerecht voor vandaag.</p>${kokKeus('v', v, m)}<div class="rij" style="margin-top:auto"><button class="knop vol" data-act="menuWissel" data-id="${v}">Stel iets voor</button><button class="knop" data-act="menuKies" data-id="${v}">Zelf kiezen</button></div>`));
 
     /* taken */
     const taken = Store.lijst('taak').filter(t => !(t.datum && t.datum <= v && !t.gedaan)).sort((a, b) => (a.gedaan - b.gedaan) || (a.datum || '9').localeCompare(b.datum || '9') || (a.op || 0) - (b.op || 0));
