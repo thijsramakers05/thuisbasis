@@ -6,11 +6,13 @@ const winkelVolgorde = () => { const v = Store.haal('winkel', inst().winkel)?.vo
 const bereikDagen = b => { const v = vandaag(), ma = maandagVan(v); return b === 'kort' ? [v, plus(v, 1)] : b === 'volgende' ? menuDagen(plus(ma, 7)) : weekDagen(ma).filter(d => d >= v); };
 
 function boodschappen(bereik = S.bood.bereik) {
-  const m = new Map(), huis = [], dagen = bereikDagen(bereik), week = maandagVan(dagen[0] || vandaag());
-  const bij = (g, voor, extra) => { const k = sleutel(g.naam) + '|' + g.u; let x = m.get(k); if (!x) m.set(k, x = { k, sl: sleutel(g.naam), naam: g.naam, u: g.u, n: 0, nMenu: 0, afd: g.afd || afdVan(g.naam), voor: [], vast: [] }); x.n += g.n || 0; if (extra) x.vast.push(extra); else x.nMenu += g.n || 0; if (!x.voor.includes(voor)) x.voor.push(voor); };
+  const m = new Map(), huis = [], weg = new Map(), dagen = bereikDagen(bereik), week = maandagVan(dagen[0] || vandaag());
+  /* Zelf van de lijst gehaald (soort koop, id weg.…). Dat geldt per dag en gerecht, bij een vaste boodschap per week: vraagt een ander gerecht erom, dan staat het er weer. */
+  const eraf = (g, k, bron) => { const id = slug(k); if (!Store.haal('koop', 'weg.' + id)?.uit?.includes(bron)) return false; if (!weg.has(id)) weg.set(id, { id, naam: g.naam, voor: [], bron: [] }); weg.get(id).bron.push(bron); return true; };
+  const bij = (g, voor, bron, extra) => { const k = sleutel(g.naam) + '|' + g.u; if (eraf(g, k, bron)) { weg.get(slug(k)).voor.push(voor); return; } let x = m.get(k); if (!x) m.set(k, x = { k, sl: sleutel(g.naam), naam: g.naam, u: g.u, n: 0, nMenu: 0, afd: g.afd || afdVan(g.naam), voor: [], vast: [], bron: [] }); x.bron.push(bron); x.n += g.n || 0; if (extra) x.vast.push(extra); else x.nMenu += g.n || 0; if (!x.voor.includes(voor)) x.voor.push(voor); };
   for (const d of dagen) {
     const mn = Store.haal('menu', d), r = mn?.recept && !mn.uit && !mn.gekookt && gerecht(d); if (!r) continue;
-    const f = (mn.personen || 2) / (r.personen || 2); for (const i of r.ing.map(leesIng)) bij({ ...i, n: i.n ? i.n * f : 0 }, r.naam);
+    const f = (mn.personen || 2) / (r.personen || 2); for (const i of r.ing.map(leesIng)) bij({ ...i, n: i.n ? i.n * f : 0 }, r.naam, `${d}~${mn.recept}`);
   }
   const vr = Store.lijst('voorraad'), uit = [];
   for (const x of m.values()) {
@@ -21,10 +23,10 @@ function boodschappen(bereik = S.bood.bereik) {
     if (heb) { x.n -= heb; x.nMenu = x.n; x.heb = heb; } if (!x.u || (anders && MEER[x.u] && !['teen', 'snuf', 'plak'].includes(x.u))) x.n = Math.ceil(x.n - .01); uit.push(x);
   }
   m.clear(); uit.forEach(x => m.set(x.k, x));
-  for (const v of Store.lijst('vast')) if (v.aan && v.laatst !== week) bij(v, 'vast', v.id);
+  for (const v of Store.lijst('vast')) if (v.aan && v.laatst !== week) bij(v, 'vast', `${week}~vast`, v.id);
   const pak = inst().pak || {}, lijst = [...m.values()].map(x => metKoop({ ...x, id: slug(x.k), klaar: !!Store.haal('vink', slug(x.k)) }, pak));
   for (const e of Store.lijst('extra')) lijst.push({ ...e, extra: true, nodig: 0, koop: e.n || 0, voor: [], afd: AFDELINGEN.includes(e.afd) ? e.afd : afdVan(e.naam) });
-  return { lijst, huis: [...new Set(huis)], week };
+  return { lijst, huis: [...new Set(huis)], weg: [...weg.values()], week };
 }
 /* Hoeveel haal je? Dat is wat je zelf op de lijst koos (soort koop, van jullie samen), anders de verpakking van de vorige keer, anders
    precies wat nodig is. Komt er later een gerecht bij en is je keuze te klein, dan telt die als verpakking: 1 kg wordt 2 kg. */
@@ -35,8 +37,8 @@ function metKoop(x, pak) {
 }
 const nogHalen = d => {
   const m = Store.haal('menu', d), r = gerecht(d); if (!r || m.gekookt) return ''; const nodig = new Set(r.ing.map(i => sleutel(leesIng(i).naam))); // eten jullie dit twee dagen, dan alleen wat vandaag nodig is
-  const mis = boodschappen('kort').lijst.filter(x => !x.extra && !x.klaar && x.voor.includes(r.naam) && nodig.has(x.sl));
-  return `<p class="klein">${mis.length ? `Nog te halen: ${esc(mis.map(x => toonNaam(x.naam, x.n, x.u)).join(', '))}` : 'Alles is in huis.'}</p>`;
+  const b = boodschappen('kort'), mis = b.lijst.filter(x => !x.extra && !x.klaar && x.voor.includes(r.naam) && nodig.has(x.sl));
+  return `<p class="klein">${mis.length ? `Nog te halen: ${esc(mis.map(x => toonNaam(x.naam, x.n, x.u)).join(', '))}` : b.weg.some(x => x.voor.includes(r.naam)) ? 'Niets meer te halen.' : 'Alles is in huis.'}</p>`;
 };
 
 VIEWS.boodschappen = {
@@ -51,13 +53,13 @@ VIEWS.boodschappen = {
     this[b.tab]();
   },
   lijst() {
-    const { lijst, huis } = boodschappen(), klaar = lijst.filter(x => x.klaar), open = lijst.filter(x => !x.klaar), w = inst().winkel;
+    const { lijst, huis, weg } = boodschappen(), klaar = lijst.filter(x => x.klaar), open = lijst.filter(x => !x.klaar), w = inst().winkel;
     verf('b-kop', `${segment('boodBereik', [['kort', 'Vandaag en morgen'], ['week', 'Deze week'], ['volgende', 'Volgende week']], S.bood.bereik, 'Voor welke dagen')}<label class="rij klein">Winkel <select id="b-winkel" data-wijzig="winkel" style="width:auto">${opties(WINKELS, w)}</select></label><button class="knop" data-act="winkelVolgorde">Looproute</button>`);
-    const regel = x => { const n = hoeveel(x.koop || null, x.u), nodig = x.nodig ? hoeveel(x.nodig, x.u) : ''; return `<li class="bregel"><button class="item" role="checkbox" aria-checked="${!!x.klaar}" data-act="${x.extra ? 'extraVink' : 'vink'}" data-id="${x.id}"><span class="vinkje" aria-checked="${!!x.klaar}"><i>${ic('vink')}</i></span><span class="n ${x.klaar ? 'af' : ''}">${esc(hoofdletter(toonNaam(x.naam, x.koop, x.u)))}${x.voor.length ? `<small>${nodig && nodig !== n ? `<b>nodig ${nodig}</b>, ` : ''}${esc(x.voor.map(v => v === 'vast' ? 'vaste boodschap' : v).join(', '))}${x.heb ? `, al ${hoeveel(x.heb, x.u)} in huis` : ''}</small>` : ''}</span></button><button class="hvl" data-act="koopOpen" data-id="${x.id}" aria-label="${esc(x.naam)}: ${n || 'geen hoeveelheid'}, aanpassen">${n}${ic('pen')}</button></li>`; };
+    const regel = x => { const n = hoeveel(x.koop || null, x.u), nodig = x.nodig ? hoeveel(x.nodig, x.u) : ''; return `<li class="bregel"><button class="item" role="checkbox" aria-checked="${!!x.klaar}" data-act="${x.extra ? 'extraVink' : 'vink'}" data-id="${x.id}"><span class="vinkje" aria-checked="${!!x.klaar}"><i>${ic('vink')}</i></span><span class="n ${x.klaar ? 'af' : ''}">${esc(hoofdletter(toonNaam(x.naam, x.koop, x.u)))}${x.voor.length ? `<small>${nodig && nodig !== n ? `<b>nodig ${nodig}</b>, ` : ''}${esc(x.voor.map(v => v === 'vast' ? 'vaste boodschap' : v).join(', '))}${x.heb ? `, al ${hoeveel(x.heb, x.u)} in huis` : ''}</small>` : ''}</span></button><button class="hvl" data-act="koopOpen" data-id="${x.id}" aria-label="${esc(x.naam)}: ${n || 'geen hoeveelheid'}, aanpassen of weghalen">${n}${ic('pen')}</button></li>`; };
     verf('b-lijst', `<div class="kop"><h2>${ic('kar')}Nog te halen</h2><span class="klein">${open.length} ${open.length === 1 ? 'product' : 'producten'}</span></div>${lijst.length ? `<div class="balk" role="img" aria-label="${klaar.length} van ${lijst.length} in de kar"><i style="width:${klaar.length / lijst.length * 100}%"></i></div>` : ''}
       ${open.length ? `<div class="afd">${winkelVolgorde().map(a => [a, open.filter(x => x.afd === a)]).filter(([, l]) => l.length).map(([a, l]) => `<section><h3>${a}</h3><ul>${l.sort((p, q) => p.naam.localeCompare(q.naam)).map(regel).join('')}</ul></section>`).join('')}</div>` : `<p class="leeg">${lijst.length ? 'Alles zit in de kar.' : 'Niets nodig. Kies gerechten bij Eten of voeg iets toe.'}</p>`}`);
     verf('b-zij', `<div class="kop"><h2>${ic('vink')}In de kar</h2><span class="klein">${klaar.length}</span></div>${klaar.length ? `<button class="knop geel" data-act="boodKlaar">Klaar, zet in de voorraad</button><ul>${klaar.map(regel).join('')}</ul>` : '<p class="leeg">Tik een product aan als je het hebt.</p>'}
-      ${huis.length ? `<h3>Al in huis</h3><p class="klein">${esc(hoofdletter(huis.join(', ')))}</p>` : ''}<button class="knop" data-act="lijstKopie">Lijst kopiëren</button>`);
+      ${huis.length ? `<h3>Al in huis</h3><p class="klein">${esc(hoofdletter(huis.join(', ')))}</p>` : ''}${weg.length ? `<h3>Van de lijst gehaald</h3><div class="rij">${weg.map(x => `<button class="knop" data-act="koopTerug" data-id="${x.id}" aria-label="${esc(x.naam)} terugzetten op de lijst">${ic('plus')}${esc(hoofdletter(x.naam))}</button>`).join('')}</div><p class="klein">Tik iets aan om het terug te zetten.</p>` : ''}<button class="knop" data-act="lijstKopie">Lijst kopiëren</button>`);
   },
   voorraad() {
     const l = Store.lijst('voorraad');
@@ -135,8 +137,21 @@ ACT.koopOpen = el => {
     <div><h3>Hoeveel haal je?</h3><div class="rij maten">${maten.map(n => `<button type="button" class="knop schakel" data-act="koopKies" data-id="${x.id}~${n}" aria-pressed="${n === x.koop}">${hoeveel(n, x.u)}</button>`).join('')}</div></div>
     ${veld('Iets anders', `<input name="h" id="f-h" placeholder="${weegt(x.u) ? 'Bijvoorbeeld 1,2 kg of 2 x 400 g' : 'Bijvoorbeeld 10'}" maxlength="30" autocomplete="off">`)}
     <p class="klein">${x.extra ? '' : x.menu ? 'Wat je haalt komt straks in je voorraad. De volgende keer staat deze verpakking er meteen.' : 'Dit geldt alleen voor deze keer.'}</p>
-    <div class="rij"><button class="knop vol duw">Opslaan</button></div>`,
+    <div class="rij"><button type="button" class="knop gevaar" data-act="koopWeg" data-id="${x.id}">${ic('weg')}Van de lijst halen</button><button class="knop vol duw">Opslaan</button></div>`,
   fd => { if (!fd.get('h').trim()) return; const g = leesKoop(x, fd.get('h')); if (g.fout) { toast(g.fout); $('#f-h').focus(); return false; } zetKoop(opLijst(x.id) || x, g.n, g.u); });
+};
+/* Van de lijst halen, en weer terugzetten */
+ACT.koopWeg = el => {
+  const x = opLijst(el.dataset.id); sluit(); if (!x) return;
+  doe(`${hoofdletter(toonNaam(x.naam, x.koop, x.u))} van de lijst gehaald${!x.extra && !x.menu ? ', volgende week staat het er weer' : ''}`, () => {
+    if (x.extra) return Store.weg('extra', x.id);
+    const nu = maandagVan(vandaag()), oud = (Store.haal('koop', 'weg.' + x.id)?.uit || []).filter(b => b.slice(0, 10) >= nu);
+    Store.zet('koop', 'weg.' + x.id, { uit: [...new Set([...oud, ...x.bron])], op: Date.now() }); for (const s of ['vink', 'koop']) if (Store.haal(s, x.id)) Store.weg(s, x.id);
+  });
+};
+ACT.koopTerug = el => {
+  const x = boodschappen().weg.find(y => y.id === el.dataset.id); if (!x) return; const id = 'weg.' + x.id, rest = Store.haal('koop', id).uit.filter(b => !x.bron.includes(b));
+  doe(`${hoofdletter(x.naam)} staat weer op de lijst`, () => rest.length ? Store.wijzig('koop', id, { uit: rest }) : Store.weg('koop', id));
 };
 
 ACT.winkelVolgorde = () => { dialoog('Looproute', '<p class="klein" id="lr-uit"></p><ul class="regels" id="lr"></ul>'); looproute(); };
