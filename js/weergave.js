@@ -1,0 +1,2 @@
+/* Licht of donker kiezen voordat er iets getekend wordt. */
+try { document.documentElement.dataset.weergave = localStorage.getItem('thuisbasis.weergave') || 'donker'; } catch { document.documentElement.dataset.weergave = 'donker'; }

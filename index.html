@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://fmnwgjmzfbdbnjvujciw.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Thuisbasis</title>
+<meta name="description" content="Je dag, week, avondeten en boodschappen op één plek.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05060c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Thuisbasis">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="js/weergave.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..800&family=Big+Shoulders+Display:wght@600..900&family=JetBrains+Mono:wght@400..700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-stand="laden">
+<header id="top">
+  <a class="merk" href="#vandaag"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l2.200 6.300 6.300 2.200-6.300 2.200L12 20.500l-2.200-6.300L3.500 12l6.300-2.200z"/></svg></i><span id="merk">Thuisbasis</span></a>
+  <nav id="nav" aria-label="Onderdelen"></nav>
+  <div class="topr"><span class="mono" id="klok"></span><button class="ico" id="b-inst" data-act="instellingen" aria-label="Instellingen"></button></div>
+</header>
+<main id="main" tabindex="-1"><p class="laden">Je gegevens worden geladen…</p></main>
+<dialog id="dlg" aria-labelledby="dlg-t"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p class="laden">Zet JavaScript aan om Thuisbasis te gebruiken.</p></noscript>
+<script src="js/lib.js"></script>
+<script src="js/data.js"></script>
+<script src="js/wolk.js"></script>
+<script src="js/store.js"></script>
+<script src="js/kern.js"></script>
+<script src="js/gymbie.js"></script>
+<script src="js/vandaag.js"></script>
+<script src="js/week.js"></script>
+<script src="js/eten.js"></script>
+<script src="js/boodschappen.js"></script>
+<script src="js/ik.js"></script>
+<script src="js/deur.js"></script>
+<script src="js/installeer.js"></script>
+<script src="js/start.js"></script>
+</body>
+</html>

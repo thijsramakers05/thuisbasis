@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "Thuisbasis",
+  "short_name": "Thuisbasis",
+  "description": "Je dag, week, avondeten en boodschappen op één plek.",
+  "lang": "nl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#05060c",
+  "theme_color": "#05060c",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Weekplanning", "url": "./#week", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Avondeten", "url": "./#eten", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Boodschappen", "url": "./#boodschappen", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
