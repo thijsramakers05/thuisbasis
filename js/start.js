@@ -17,7 +17,7 @@ ACT.instellingen = () => {
     ${veld('Weergave op dit apparaat', `<select name="weergave" id="f-weergave">${opties([['donker', 'Donker'], ['licht', 'Licht'], ['telefoon', 'Wisselt mee met je toestel']], document.documentElement.dataset.weergave)}</select>`)}
     ${veld('Nooit voorstellen, met komma ertussen', `<input name="nooit" id="f-nooit" value="${esc(i.nooit)}" placeholder="Bijvoorbeeld garnalen, pinda">`)}
     ${veld(apartMij() ? `Lust jij niet, ${esc(ander)} wel` : `Lust ${esc(ander)} niet, jij wel`, `<input name="apart" id="f-apart" value="${esc(i.apart)}">`)}
-    <div class="g2">${veld('Slaapdoel in uren', `<input type="number" name="slaapdoel" id="f-sd" min="4" max="12" step="0.5" value="${e.slaapdoel}">`)}${veld('Beweegdoel in minuten', `<input type="number" name="beweegdoel" id="f-bd" min="5" max="300" step="5" value="${e.beweegdoel}">`)}</div>
+    ${veld('Slaapdoel in uren', `<input type="number" name="slaapdoel" id="f-sd" min="4" max="12" step="0.5" value="${e.slaapdoel}">`)}
     <div><h3>Seintjes bovenaan Vandaag</h3>${c('seinVries', 'Vlees of vis uit de vriezer halen', i.seinVries)}${c('seinTaak', 'Taken die zijn blijven liggen', i.seinTaak)}${c('seinGewoonte', "Gewoontes die 's avonds nog open staan", e.seinGewoonte)}</div>
     <div><h3>Gymbie</h3>${c('gymbie', 'Mijn trainingen uit Gymbie laten zien', e.gymbie)}<p class="klein">${gym} Alleen het schema, de namen en de tijden worden gebruikt.</p></div>
     <div><h3>Agenda's</h3><p class="klein">${Agenda.lijst().length ? 'Je bent geabonneerd op ' + esc(Agenda.lijst().map(Agenda.naam).join(', ')) + '.' : 'Laat wedstrijden, een rooster of een andere agenda zien in Vandaag en Week.'}</p><div class="rij" style="padding-top:8px"><button type="button" class="knop" data-act="agendaLijst">Agenda's beheren</button></div></div>
@@ -32,7 +32,7 @@ ACT.instellingen = () => {
     doe('Instellingen opgeslagen', () => {
       const deel = { naam: t('naam') || 'Thuisbasis', nooit: t('nooit'), apart: t('apart'), seinVries: aan('seinVries'), seinTaak: aan('seinTaak') }; if (deel.apart !== i.apart && !i.apart) deel.apartVan = Store.ik;
       if (Object.keys(deel).some(k => deel[k] !== i[k])) Store.wijzig('inst', 'algemeen', deel);
-      Store.wijzig('eigen', 'algemeen', { slaapdoel: +t('slaapdoel') || 8, beweegdoel: +t('beweegdoel') || 30, seinGewoonte: aan('seinGewoonte'), gymbie: aan('gymbie') });
+      Store.wijzig('eigen', 'algemeen', { slaapdoel: +t('slaapdoel') || 8, seinGewoonte: aan('seinGewoonte'), gymbie: aan('gymbie') });
     });
     if (aan('gymbie') !== e.gymbie) aan('gymbie') ? Gymbie.sync(true) : Gymbie.weg();
     if (naam && naam !== Store.mij?.naam) Store.zetNaam(naam).catch(() => toast('Je naam wijzigen lukt nu niet. Controleer je verbinding.'));
