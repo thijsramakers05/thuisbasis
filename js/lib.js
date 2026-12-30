@@ -42,7 +42,7 @@ const EENHEID = {
 };
 const EENH = {}; for (const [k, v] of Object.entries(EENHEID)) v.forEach(w => EENH[w] = k);
 const MEER = { blik: 'blikken', teen: 'teentjes', pak: 'pakken', zak: 'zakken', pot: 'potten', fles: 'flessen', plak: 'plakken', bos: 'bossen', rol: 'rollen', krat: 'kratten', bak: 'bakken', snuf: 'snufjes' };
-const MEERVOUD = { ui: 'uien', ei: 'eieren', tomaat: 'tomaten', wortel: 'wortels', paprika: "paprika's", courgette: 'courgettes', citroen: 'citroenen', limoen: 'limoenen', avocado: "avocado's", banaan: 'bananen', appel: 'appels', tortillawrap: 'tortillawraps', broccoli: "broccoli's", komkommer: 'komkommers', aardappel: 'aardappelen', cherrytomaat: 'cherrytomaten', champignon: 'champignons', rookworst: 'rookworsten', flespompoen: 'flespompoenen' };
+const MEERVOUD = { ui: 'uien', ei: 'eieren', tomaat: 'tomaten', wortel: 'wortels', paprika: "paprika's", courgette: 'courgettes', citroen: 'citroenen', limoen: 'limoenen', avocado: "avocado's", banaan: 'bananen', appel: 'appels', tortillawrap: 'tortillawraps', broccoli: "broccoli's", komkommer: 'komkommers', aardappel: 'aardappelen', cherrytomaat: 'cherrytomaten', champignon: 'champignons', rookworst: 'rookworsten', flespompoen: 'flespompoenen', laurierblad: 'laurierblaadjes' };
 const ENKEL = {}; for (const [k, v] of Object.entries(MEERVOUD)) ENKEL[v] = k;
 Object.assign(ENKEL, { wraps: 'tortillawrap', wrap: 'tortillawrap', aardappels: 'aardappel', eitjes: 'ei', uitjes: 'ui', cherrytomaatjes: 'cherrytomaat' });
 const BREUK = { '½': .5, '¼': .25, '¾': .75, '⅓': 1 / 3, '⅔': 2 / 3 };
@@ -82,17 +82,20 @@ const AFDELINGEN = ['Groente en fruit', 'Brood', 'Vlees, vis en vega', 'Zuivel e
 const AFDREGELS = [
   [9, /diepvries|bevroren|friet|spinazie à la crème|\bijs(je|jes)?\b/], [10, /wc-?papier|toiletpapier|keukenrol|afwas|wasmiddel|schoonmaak|shampoo|tandpasta|vuilnis|zeep|deodorant|aluminium|bakpapier/],
   [5, /tomatenblokjes|tomatenpuree|passata|kokosmelk|bonen in|kidneybonen|zwarte bonen|kikkererwten|tonijn|linzen|kappertjes|olijven|teriyaki|sojasaus|ketjap|ketchup|mayo|mosterd|sambal|pesto|currypasta|maïs|bouillon|azijn|barbecuesaus/],
-  [6, /olie|zout|peper(korrels)?$|poeder$|tacokruiden|komijn|kaneel|oregano|kerrie|kurkuma|kruiden|tijm|laurier|suiker|bloem$|honing/],
+  [6, /olie|zout|peper(korrels)?$|poeder$|tacokruiden|komijn|kaneel|oregano|kerrie|kurkuma|kruiden|tijm|laurier|nootmuskaat|rozemarijn|masala|chilivlokken|gemalen koriander|gedroogde (munt|basilicum|peterselie|dille|bieslook)|suiker|bloem$|honing/],
   [4, /pasta|spaghetti|penne|linguine|tagliatelle|rigatoni|lasagne|macaroni|rijst|noedel|couscous|gnocchi|wrap|taco|bulgur|quinoa|mie\b/],
   [1, /brood|bolletje|bollen\b|croissant|pita|ciabatta|naan|beschuit/],
   [2, /kip|gehakt|biefstuk|rund|varken|spek|ham\b|worst|zalm|kabeljauw|vis\b|garnal|tofu|tempeh|burger|filet|falafel|shoarma|kalkoen/],
   [3, /melk|yoghurt|kwark|kaas|parmezaan|feta|mozzarella|room|crème|boter|\bei\b|eieren|vla\b|skyr|philadelphia|zure room|halloumi|hummus/],
   [7, /havermout|muesli|cruesli|granola|pindakaas|jam|hagelslag|chips|noten|koek|chocola|reep|cracker|snoep/],
   [8, /koffie|thee\b|sap\b|cola|water\b|bier|wijn|frisdrank|limonade/],
-  [0, /ui\b|uien|knoflook|paprika|tomaat|tomaten|wortel|broccoli|courgette|spinazie|sla\b|komkommer|avocado|citroen|limoen|aardappel|krieltjes|bonen|champignon|andijvie|boerenkool|pompoen|prei|gember|koriander|basilicum|peterselie|appel|bana|groente|fruit|bloemkool|doperwt|koolsalade|venkel|radijs|bosui|peper|druiven|bes(sen)?\b|mango|sinaasappel/],
+  [0, /ui\b|uien|knoflook|paprika|tomaat|tomaten|wortel|broccoli|courgette|spinazie|sla\b|komkommer|avocado|citroen|limoen|aardappel|krieltjes|bonen|champignon|andijvie|boerenkool|pompoen|prei|gember|koriander|basilicum|peterselie|bieslook|\bdille\b|\bmunt\b|appel|bana|groente|fruit|bloemkool|doperwt|koolsalade|venkel|radijs|bosui|peper|druiven|bes(sen)?\b|mango|sinaasappel/],
 ];
 const afdVan = naam => { const s = naam.toLowerCase(); const r = AFDREGELS.find(([, re]) => re.test(s)); return AFDELINGEN[r ? r[0] : 11]; };
 const plekVan = naam => { const a = AFDELINGEN.indexOf(afdVan(naam)); return a === 9 ? 'Vriezer' : [0, 2, 3].includes(a) ? 'Koelkast' : 'Kast'; };
+
+/* Is dit een kruid of specerij? "Rode peper" en "roomkaas met kruiden" dus niet. */
+const isKruid = naam => /\b(paprika|chili|knoflook|uien|gember|kerrie|koriander)poeder\b|komijn|kaneel|kurkuma|kardemom|laurier|nootmuskaat|masala|chilivlokken|\b(oregano|tijm|rozemarijn|kerrie|basilicum|peterselie|koriander|bieslook|munt|dille|salie|kruidnagels?|steranijs|sumak|saffraan)$|^(\S+ )?\S*kruiden$|^((zwarte|witte) )?peper$|^(peper en )?zout$/i.test(naam.replace(/\(.*?\)|,.*$/g, '').trim());
 
 /* ---------- vrije invoer: "tandarts di 16u, elke ma wo 7u gym, melk kopen" ---------- */
 const TELW = { een: 1, twee: 2, drie: 3, vier: 4, vijf: 5, zes: 6, zeven: 7, acht: 8, negen: 9, tien: 10, elf: 11, twaalf: 12 };
@@ -155,17 +158,20 @@ const splitsInvoer = tekst => tekst.split(/\n|;|,(?!\d)/).map(r => r.trim()).fil
 /* ---------- recepttekst zonder AI omzetten ---------- */
 function leesRecept(tekst) {
   const regels = tekst.split(/\r?\n/).map(r => r.replace(/#[\wÀ-ÿ]+/g, '').trim()).filter(Boolean);
-  const ing = [], stap = [], rest = []; let deel = '';
+  const ing = [], kruiden = [], stap = [], rest = []; let deel = '', m;
   for (const r of regels) {
     if (/^(ingredi[eë]nten|benodigdheden|wat heb je nodig|je hebt nodig)\b.{0,25}$/i.test(r)) { deel = 'i'; continue; }
+    if (/^(kruiden|specerijen)( en (kruiden|specerijen))?\s*:?$/i.test(r)) { deel = 'k'; continue; }
+    if ((m = r.match(/^(?:kruiden|specerijen)\s*:\s*(.+)$/i))) { kruiden.push(...m[1].split(/,(?!\d)| en /).map(x => x.trim()).filter(Boolean)); continue; }
     if (/^(bereiding(swijze)?|zo maak je|werkwijze|instructies|stappen|recept)\b.{0,15}$/i.test(r)) { deel = 's'; continue; }
     if (/^(klaar in|bereidingstijd|totale tijd|voor \d+ personen|\d+ personen)\b/i.test(r) && r.length < 80) continue;
     const kaal = r.replace(/^[\s\-–•*·✅▪️]+/u, '');
     const maat = /^(\d|[½¼¾⅓⅔])/.test(kaal) && !/^\d+[.)]\s/.test(kaal) && kaal.length < 70;
-    if (deel === 'i' || (deel === '' && maat)) ing.push(kaal);
+    if (deel === 'k') kruiden.push(kaal);
+    else if (deel === 'i' || (deel === '' && maat)) ing.push(kaal);
     else if (deel === 's' || /^\d+[.)]\s/.test(kaal)) stap.push(kaal.replace(/^\d+[.)]\s*/, ''));
     else rest.push(kaal);
   }
   const tijd = tekst.match(/(?:klaar in|bereidingstijd|totale tijd|totaal|tijd)\D{0,12}(\d{1,3})\s*(?:min\b|minuten)/i) || tekst.match(/(\d{1,3})\s*(?:min\b|minuten)\s*(?:klaar|bereiden)/i) || [0, Math.max(0, ...[...tekst.matchAll(/(\d{1,3})\s*(?:min\b|minuten)/gi)].map(m => +m[1])) || 30], pers = tekst.match(/(\d{1,2})\s*(?:personen|pers\b|porties)/i), eiw = tekst.match(/(\d{1,3})\s*(?:g|gr|gram)\s*(?:eiwit|prote)/i);
-  return { naam: ((rest.shift() || '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/\s+/g, ' ').trim() || 'Nieuw recept').slice(0, 80), min: +tijd[1], personen: pers ? +pers[1] : 2, ing, stappen: stap.length ? stap : rest, eiwit: eiw ? +eiw[1] : null };
+  return { naam: ((rest.shift() || '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/\s+/g, ' ').trim() || 'Nieuw recept').slice(0, 80), min: +tijd[1], personen: pers ? +pers[1] : 2, ing, kruiden, stappen: stap.length ? stap : rest, eiwit: eiw ? +eiw[1] : null };
 }

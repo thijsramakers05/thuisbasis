@@ -73,6 +73,41 @@ const EIGEN = [
   ['creamy-pasta', 'Creamy pasta', 'kip', 20, 50, 78, 30, 7.5, '200 g penne;250 g kipfilet;125 ml kookroom;150 g cherrytomaten;50 g parmezaan;2 teentjes knoflook',
     'Kook de penne.|Bak de kip in blokjes met de knoflook.|Voeg tomaatjes en room toe en laat 5 minuten inkoken.|Roer de parmezaan en de pasta erdoor.'],
 ];
+/* Kruiden bij de gerechten hierboven, voor 2 personen. Staat er in een recept zelf een lijstje, dan gaat dat voor.
+   Peper en zout staan er niet bij. */
+const KRUIDEN = Object.fromEntries(Object.entries({
+  'teriyaki-kip': '1 tl gemberpoeder;0,5 tl chilivlokken',
+  bolognese: '1 tl oregano;1 tl gedroogde basilicum;1 laurierblad',
+  kipwraps: '1 tl paprikapoeder;1 tl komijn;0,5 tl knoflookpoeder',
+  chili: '2 tl komijn;1 tl chilipoeder;1 tl paprikapoeder;1 tl oregano',
+  shakshuka: '1 tl komijn;1 tl paprikapoeder;0,5 tl chilivlokken',
+  'biefstuk-noedels': '1 tl gemberpoeder;0,5 tl chilivlokken',
+  'gnocchi-kip': '1 tl Italiaanse kruiden;1 snuf nootmuskaat',
+  linzencurry: '1 tl kurkuma;1 tl komijn;0,5 tl gemberpoeder',
+  boerenomelet: '1 tl paprikapoeder;1 el bieslook',
+  boerenkool: '1 laurierblad;1 snuf nootmuskaat',
+  andijviestamppot: '1 snuf nootmuskaat',
+  tonijnpasta: '1 tl oregano;0,5 tl chilivlokken',
+  'kip-traybake': '2 tl paprikapoeder;1 tl tijm;1 tl rozemarijn;1 tl knoflookpoeder',
+  'gehakt-couscous': '2 tl komijn;1 tl paprikapoeder;0,5 tl kaneel',
+  nasi: '1 tl gemalen koriander;0,5 tl gemberpoeder;0,5 tl knoflookpoeder',
+  pompoensoep: '0,5 tl kerriepoeder;1 snuf nootmuskaat',
+  'pulled-chicken': '2 tl gerookte paprikapoeder;1 tl komijn;1 tl knoflookpoeder',
+  quesadillas: '1 tl paprikapoeder;1 tl komijn;0,5 tl chilipoeder',
+  'butter-chicken': '2 tl garam masala;1 tl paprikapoeder;0,5 tl kurkuma;0,5 tl gemberpoeder',
+  'one-pot-lasagna': '2 tl Italiaanse kruiden;1 tl paprikapoeder',
+  'turkse-pasta': '1 tl komijn;1 tl gedroogde munt;0,5 tl chilivlokken',
+  kipburger: '1 tl paprikapoeder;0,5 tl knoflookpoeder',
+  risotto: '1 tl tijm;1 el peterselie',
+  steak: '1 tl rozemarijn;1 tl tijm;0,5 tl knoflookpoeder',
+  avg: '1 tl gehaktkruiden;1 snuf nootmuskaat',
+  'zalm-pasta': '1 tl dille;0,5 tl chilivlokken',
+  'zalm-aardappel': '1 tl dille;1 tl rozemarijn',
+  spinaziepasta: '1 tl paprikapoeder;1 snuf nootmuskaat',
+  'gepofte-aardappel': '1 tl paprikapoeder;1 el bieslook',
+  'gevulde-paprika': '1 tl komijn;1 tl paprikapoeder;1 tl oregano',
+  'creamy-pasta': '2 tl Italiaanse kruiden;1 tl paprikapoeder',
+}).map(([id, k]) => [id, k.split(';')]));
 const startRecepten = () => [...EIGEN.map(r => [r, true]), ...STARTSET.map(r => [r, false])].map(([[id, naam, soort, min, eiwit, kh, vet, kosten, ing, stappen], eigen]) =>
   [id, { naam, soort, min, eiwit, kh, vet, kosten, personen: 2, ing: ing.split(';'), stappen: stappen.split('|'), bron: '', eigen }]);
 

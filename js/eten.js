@@ -4,7 +4,15 @@
 const kcal = r => [r.eiwit, r.kh, r.vet].every(x => x > 0) ? Math.round((4 * r.eiwit + 4 * r.kh + 9 * r.vet) / 10) * 10 : null;
 const kostVoor = (r, p) => r.kosten ? r.kosten * (p || 2) / (r.personen || 2) : null;
 const feiten = (r, p) => `<p class="feiten"><span><b>${r.min}</b> min</span>${r.eiwit ? `<span><b>${r.eiwit}</b> g eiwit</span>` : ''}${kcal(r) ? `<span><b>${kcal(r)}</b> kcal</span>` : ''}${r.kosten ? `<span><b>${euro(kostVoor(r, p))}</b></span>` : ''}</p>`;
-const bevat = (r, woorden) => woorden.filter(w => { const k = sleutel(w); return k && ((r.ing || []).some(i => sleutel(leesIng(i).naam).includes(k)) || r.naam.toLowerCase().includes(k)); });
+/* Kruiden van een gerecht: het eigen lijstje, anders dat uit data.js. Kruiden die bij de ingrediënten staan horen er ook bij. */
+const eigenKruiden = r => Array.isArray(r.kruiden) ? r.kruiden : KRUIDEN[r.id] || [];
+function kruidenVan(r) {
+  const uit = (r.ing || []).map(leesIng).filter(i => isKruid(i.naam)).map(i => ({ ...i, vanzelf: true })), er = new Set(uit.map(i => sleutel(i.naam)));
+  for (const i of eigenKruiden(r).map(leesIng)) if (!er.has(sleutel(i.naam))) { er.add(sleutel(i.naam)); uit.push(i); }
+  return uit;
+}
+const zoekTekst = r => (r.naam + ' ' + r.ing.join(' ') + ' ' + eigenKruiden(r).join(' ')).toLowerCase();
+const bevat = (r, woorden) => woorden.filter(w => { const k = sleutel(w); return k && (eigenKruiden(r).some(i => leesIng(i).naam.toLowerCase().split(' ').includes(k)) || (r.ing || []).some(i => sleutel(leesIng(i).naam).includes(k)) || r.naam.toLowerCase().includes(k)); });
 const verboden = r => bevat(r, klusjes(inst().nooit));
 const apartRegel = r => { const a = bevat(r, klusjes(inst().apart)); return a.length ? `<p class="let">${ic('ik')}<span>${esc(hoofdletter(a.join(' en ')))} apart houden: ${apartMij() ? `jij niet, ${esc(anderNaam() || 'de ander')} wel` : `${esc(anderNaam() || 'de ander')} niet, jij wel`}.</span></p>` : ''; };
 /* Wie lust de aparte ingrediënten niet? Zonder keuze is dat wie het dashboard begon. */
@@ -84,7 +92,7 @@ ACT.menuKies = el => {
   kiesLijst('');
 };
 function kiesLijst(q) {
-  q = q.toLowerCase(); const l = Store.lijst('recept').filter(r => !q || (r.naam + ' ' + r.ing.join(' ')).toLowerCase().includes(q)).sort((a, b) => (!!b.eigen - !!a.eigen) || a.naam.localeCompare(b.naam));
+  q = q.toLowerCase(); const l = Store.lijst('recept').filter(r => !q || zoekTekst(r).includes(q)).sort((a, b) => (!!b.eigen - !!a.eigen) || a.naam.localeCompare(b.naam));
   verf('k-lijst', l.map(r => `<li><div><button class="titel" data-act="menuZet" data-id="${r.id}">${esc(r.naam)}</button><div class="meta">${r.min} min${r.eiwit ? `, ${r.eiwit} g eiwit` : ''}${r.kosten ? `, ${euro(r.kosten)}` : ''}${r.eigen ? '' : ', nieuw'}</div></div></li>`).join('') || '<li class="leeg">Geen recept gevonden.</li>');
 }
 TYP.kiesZoek = el => kiesLijst(el.value);
@@ -132,13 +140,13 @@ VIEWS.eten = {
     const e = S.eten, q = e.zoek.toLowerCase(), alle = Store.lijst('recept');
     const f = { '': () => true, eigen: r => r.eigen, nieuw: r => !r.eigen, snel: r => r.min <= 20, eiwit: r => r.eiwit >= 42, budget: r => r.kosten && r.kosten <= 7, vega: r => r.soort === 'vega' }[e.soort];
     verf('r-filter', [['', 'Alles'], ['eigen', 'Jullie lijst'], ['nieuw', 'Nog proberen'], ['snel', 'Binnen 20 min'], ['eiwit', 'Veel eiwit'], ['budget', 'Tot € 7'], ['vega', 'Vegetarisch']].map(([k, t]) => `<button class="knop schakel" data-act="receptFilter" data-id="${k}" aria-pressed="${e.soort === k}">${t}</button>`).join(''));
-    const l = alle.filter(f).filter(r => !q || (r.naam + ' ' + r.ing.join(' ')).toLowerCase().includes(q)).sort((a, b) => (!!b.eigen - !!a.eigen) || a.naam.localeCompare(b.naam));
+    const l = alle.filter(f).filter(r => !q || zoekTekst(r).includes(q)).sort((a, b) => (!!b.eigen - !!a.eigen) || a.naam.localeCompare(b.naam));
     verf('r-lijst', l.map(r => `<button data-act="recept" data-id="${r.id}"><b class="num">${esc(r.naam)}</b>${feiten(r)}<span class="rij"><span class="chip">${SOORTEN[r.soort] || 'Overig'}</span>${r.eigen ? '' : '<span class="chip geel">Nieuw</span>'}${verboden(r).length ? '<span class="chip">Niet in voorstellen</span>' : ''}</span></button>`).join('') || '<p class="leeg">Geen recept gevonden. Probeer een ander woord of voeg er een toe.</p>');
   },
   idee() {
     verf('i-uitleg', 'Schrijf waar je zin in hebt en kopieer de vraag. Stel hem in de Claude-app en plak het antwoord hier terug, dan verschijnen er drie gerechten die passen bij jullie smaak.');
     verf('i-knop', `<button class="knop vol" data-act="ideeKopie">Kopieer de vraag</button><button class="knop" data-act="ideePlak">Antwoord plakken</button>`);
-    verf('i-lijst', (S.eten.idee || []).map((r, i) => `<section class="kaart"><h2>${esc(r.naam)}</h2>${feiten(r)}<p class="klein">${esc(r.ing.join(', '))}</p>${apartRegel(r)}<div class="rij"><button class="knop geel" data-act="ideeBewaar" data-id="${i}">${ic('plus')}Bewaar recept</button></div></section>`).join(''));
+    verf('i-lijst', (S.eten.idee || []).map((r, i) => `<section class="kaart"><h2>${esc(r.naam)}</h2>${feiten(r)}<p class="klein">${esc(r.ing.join(', '))}</p>${r.kruiden?.length ? `<p class="klein">Kruiden: ${esc(r.kruiden.join(', '))}</p>` : ''}${apartRegel(r)}<div class="rij"><button class="knop geel" data-act="ideeBewaar" data-id="${i}">${ic('plus')}Bewaar recept</button></div></section>`).join(''));
   },
 };
 ACT.etenTab = el => { S.eten.tab = el.dataset.id; teken(); };
@@ -150,11 +158,23 @@ const veiligeLink = u => /^https:\/\/\S+$/.test(u || '') ? u : '';
 ACT.recept = el => {
   const r = Store.haal('recept', el.dataset.id), p = +el.dataset.p || r.personen || 2, f = p / (r.personen || 2);
   dialoog(r.naam, `${feiten(r, p)}${r.eiwit ? '<p class="klein">Voedingswaarden zijn per persoon en geschat, net als de kosten.</p>' : ''}${apartRegel(r)}
-    <h3>Voor ${p} ${p === 1 ? 'persoon' : 'personen'}</h3><ul class="regels">${r.ing.map(leesIng).map(i => { const n = i.n ? i.n * f : i.n; return `<li><div>${esc(toonNaam(i.naam, n, i.u))}</div><b>${hoeveel(n, i.u)}</b></li>`; }).join('')}</ul>
+    <h3>Voor ${p} ${p === 1 ? 'persoon' : 'personen'}</h3><ul class="regels">${r.ing.map(leesIng).filter(i => !isKruid(i.naam)).map(i => { const n = i.n ? i.n * f : i.n; return `<li><div>${esc(toonNaam(i.naam, n, i.u))}</div><b>${hoeveel(n, i.u)}</b></li>`; }).join('')}</ul>
+    <h3>Kruiden</h3><div id="r-kruid"></div>
     ${r.stappen?.length ? `<h3>Zo maak je het</h3><ol class="stappen">${r.stappen.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
     ${veiligeLink(r.bron) ? `<p><a href="${esc(r.bron)}" target="_blank" rel="noopener">Bekijk de bron</a></p>` : ''}
     ${veld('Zet in het weekmenu', `<select id="f-dag" data-wijzig="receptDag" data-id="${r.id}"><option value="">Kies een dag</option>${Array.from({ length: 14 }, (_, i) => plus(vandaag(), i)).map(d => { const m = Store.haal('menu', d), nu = m?.uit ? 'niet thuis' : m?.recept ? Store.haal('recept', m.recept)?.naam : 'leeg'; return `<option value="${d}">${esc(hoofdletter(dagNaam(d)))} (${esc(nu || 'leeg')})</option>`; }).join('')}</select>`)}
     <div class="rij"><button class="knop gevaar" data-act="receptWeg" data-id="${r.id}">${ic('weg')}Verwijderen</button><button class="knop duw" data-act="receptEigen" data-id="${r.id}">${r.eigen ? 'Van jullie lijst halen' : 'Op jullie lijst zetten'}</button><button class="knop" data-act="receptWijzig" data-id="${r.id}">${ic('pen')}Bewerken</button></div>`);
+  tekenKruiden(r, p);
+};
+/* Kruiden komen niet vanzelf op de boodschappenlijst, want meestal heb je ze in huis. Met het karretje zet je er een op. */
+const kruidOpLijst = naam => Store.lijst('extra').find(e => !e.klaar && sleutel(e.naam) === sleutel(naam));
+function tekenKruiden(r, p) {
+  const l = kruidenVan(r), f = p / (r.personen || 2);
+  verf('r-kruid', l.length ? `<ul class="regels kruid">${l.map(i => { const n = i.n ? i.n * f : i.n, op = !!kruidOpLijst(i.naam); return `<li><div>${esc(toonNaam(i.naam, n, i.u))}${i.vanzelf ? '<small>komt vanzelf op je boodschappenlijst</small>' : ''}</div><b>${hoeveel(n, i.u)}</b>${i.vanzelf ? '' : `<button class="ico" data-act="kruidLijst" data-id="${esc(i.naam.toLowerCase())}" data-r="${r.id}" data-p="${p}" aria-pressed="${op}" aria-label="${esc(i.naam)} op de boodschappenlijst">${ic(op ? 'vink' : 'kar')}</button>`}</li>`; }).join('')}</ul><p class="klein">Peper en zout naar smaak. Is er iets op? Tik op het karretje, dan staat het op je boodschappenlijst.</p>` : '<p class="klein">Nog geen kruiden ingevuld. Voeg ze toe met Bewerken.</p>');
+}
+ACT.kruidLijst = el => {
+  const { id: naam, r, p } = el.dataset, er = kruidOpLijst(naam); er ? Store.weg('extra', er.id) : Store.zet('extra', nieuwId(), { naam, n: null, u: '', afd: afdVan(naam), klaar: false });
+  tekenKruiden(Store.haal('recept', r), +p);
 };
 WIJZIG.receptDag = el => { if (!el.value) return; const d = el.value, id = el.dataset.id; sluit(); doe(`${hoofdletter(dagNaam(d))}: ${Store.haal('recept', id).naam}`, () => zetMenu(d, { recept: id, reden: '' })); };
 ACT.receptWeg = el => { const r = Store.haal('recept', el.dataset.id); sluit(); doe(`${r.naam} verwijderd`, () => { Store.lijst('menu').filter(m => m.recept === r.id && m.id >= vandaag()).forEach(m => Store.wijzig('menu', m.id, { recept: null })); Store.weg('recept', r.id); }); };
@@ -166,6 +186,7 @@ function receptForm(r, titel) {
   dialoog(titel || (r.id ? 'Recept bewerken' : 'Nieuw recept'), `${veld('Naam', `<input name="naam" id="f-naam" value="${esc(r.naam)}" maxlength="100" required>`)}
     <div class="g3">${g('min', 'Minuten')}${g('personen', 'Personen')}${veld('Soort', `<select name="soort" id="f-soort">${opties(Object.entries(SOORTEN), r.soort || 'vega')}</select>`)}</div>
     ${veld('Ingrediënten, één per regel', `<textarea name="ing" id="f-ing" rows="7" placeholder="250 g kipfilet&#10;1 blik tomatenblokjes">${esc((r.ing || []).join('\n'))}</textarea>`)}
+    ${veld('Kruiden, één per regel', `<textarea name="kruiden" id="f-kruiden" rows="4" placeholder="1 tl komijn&#10;1 tl paprikapoeder">${esc(eigenKruiden(r).join('\n'))}</textarea>`)}
     ${veld('Bereiding, één stap per regel', `<textarea name="stappen" id="f-stappen" rows="5">${esc((r.stappen || []).join('\n'))}</textarea>`)}
     <p class="klein">Per persoon, mag leeg blijven</p><div class="g3">${g('eiwit', 'Eiwit (g)')}${g('kh', 'Koolhydraten (g)')}${g('vet', 'Vet (g)')}</div>
     <div class="g2">${g('kosten', 'Kosten totaal (€)', '0.05')}${veld('Link naar de bron', `<input name="bron" id="f-bron" type="url" value="${esc(r.bron || '')}" placeholder="https://">`)}</div>
@@ -173,15 +194,17 @@ function receptForm(r, titel) {
     <div class="rij"><button class="knop vol duw">Opslaan</button></div>`,
   fd => {
     const t = k => (fd.get(k) || '').trim(), n = k => parseFloat(t(k).replace(',', '.')) || null, regels = k => t(k).split('\n').map(x => x.trim()).filter(Boolean); if (!t('naam')) { $('#f-naam').focus(); return false; }
-    doe(`${t('naam')} opgeslagen`, () => Store.zet('recept', r.id || nieuwId(), { ...r, naam: t('naam'), min: n('min') || 30, personen: n('personen') || 2, soort: t('soort'), ing: regels('ing'), stappen: regels('stappen'), eiwit: n('eiwit'), kh: n('kh'), vet: n('vet'), kosten: n('kosten'), bron: veiligeLink(t('bron')), eigen: !!fd.get('eigen') }));
+    doe(`${t('naam')} opgeslagen`, () => Store.zet('recept', r.id || nieuwId(), { ...r, naam: t('naam'), min: n('min') || 30, personen: n('personen') || 2, soort: t('soort'), ing: regels('ing'), kruiden: regels('kruiden'), stappen: regels('stappen'), eiwit: n('eiwit'), kh: n('kh'), vet: n('vet'), kosten: n('kosten'), bron: veiligeLink(t('bron')), eigen: !!fd.get('eigen') }));
   });
 }
 
 /* ---------- importeren: tekst, link of het antwoord van Claude ---------- */
-const RECEPTVORM = '{"naam":string,"soort":"kip"|"rund"|"varken"|"vis"|"vega","min":minuten,"personen":getal,"ing":["500 g kipfilet","1 ui"],"stappen":[string],"eiwit":gram per persoon,"kh":gram per persoon,"vet":gram per persoon,"kosten":geschatte euro totaal}';
+const RECEPTVORM = '{"naam":string,"soort":"kip"|"rund"|"varken"|"vis"|"vega","min":minuten,"personen":getal,"ing":["500 g kipfilet","1 ui"],"kruiden":["1 tl komijn"],"stappen":[string],"eiwit":gram per persoon,"kh":gram per persoon,"vet":gram per persoon,"kosten":geschatte euro totaal}. Zet kruiden en specerijen alleen in "kruiden", met hoeveelheid';
+/* Losse kruiden tussen de ingrediënten naar het eigen kopje. Een zakje kruiden blijft staan, dat moet je kopen. */
+const splitsKruiden = r => { const los = s => { const i = leesIng(s); return ['tl', 'el', 'snuf', ''].includes(i.u) && isKruid(i.naam); }; return { ...r, ing: r.ing.filter(s => !los(s)), kruiden: [...(r.kruiden || []), ...r.ing.filter(los)] }; };
 const schoonRecept = (x, bron) => {
   if (!x || typeof x.naam !== 'string' || !Array.isArray(x.ing)) return null; const n = (v, max) => +v > 0 ? Math.min(max, Math.round(+v * 100) / 100) : null, l = (a, m) => (Array.isArray(a) ? a : []).filter(s => typeof s === 'string' && s.trim()).map(s => s.trim().slice(0, m)).slice(0, 40);
-  return { naam: x.naam.slice(0, 100), soort: SOORTEN[x.soort] ? x.soort : 'vega', min: n(x.min, 600) || 30, personen: n(x.personen, 20) || 2, ing: l(x.ing, 120), stappen: l(x.stappen, 600), eiwit: n(x.eiwit, 300), kh: n(x.kh, 500), vet: n(x.vet, 300), kosten: n(x.kosten, 500), bron: veiligeLink(bron), eigen: false };
+  return splitsKruiden({ naam: x.naam.slice(0, 100), soort: SOORTEN[x.soort] ? x.soort : 'vega', min: n(x.min, 600) || 30, personen: n(x.personen, 20) || 2, ing: l(x.ing, 120), kruiden: l(x.kruiden, 120), stappen: l(x.stappen, 600), eiwit: n(x.eiwit, 300), kh: n(x.kh, 500), vet: n(x.vet, 300), kosten: n(x.kosten, 500), bron: veiligeLink(bron), eigen: false });
 };
 const receptVraag = tekst => `Maak van het onderstaande één recept in het Nederlands, met metrische maten. Vertaal en reken om waar nodig. Ontbreken hoeveelheden, schat ze dan redelijk voor 2 personen. Antwoord met alleen een JSON-object in deze vorm: ${RECEPTVORM}\n\n${tekst}`;
 /* Antwoord van Claude: één recept (object) of een paar (lijst). Geeft null als het gewone tekst is. */
@@ -201,7 +224,7 @@ ACT.importeer = () => {
   fd => {
     const link = (fd.get('link') || '').trim(), tekst = (fd.get('tekst') || '').trim(); if (!tekst) { toast('Plak de tekst van het recept erbij.'); $('#f-tekst').focus(); return false; }
     const l = leesAntwoord(tekst, link); if (l) verwerkAntwoord(l);
-    else receptForm({ soort: soortVan(tekst), eiwit: null, kh: null, vet: null, kosten: null, ...leesRecept(tekst), bron: link, eigen: false }, 'Klopt dit recept?');
+    else receptForm({ soort: soortVan(tekst), eiwit: null, kh: null, vet: null, kosten: null, ...splitsKruiden(leesRecept(tekst)), bron: link, eigen: false }, 'Klopt dit recept?');
     return false;
   });
 };
