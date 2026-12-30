@@ -112,32 +112,48 @@ const Voeding = (() => {
   const kern = s => { const k = s.replace(/ (zonder|met|voor|of|om (in|te|mee|op)|naar|a) .*$/, m => /^ a la creme/.test(m) ? m : ''); return /tonijn|sardi|makreel|ansjovis/.test(k) && /olie/.test(k) ? k : k.replace(/ (in|op) ([a-z]*olie|water|eigen nat|sap|siroop|zuur|azijn|pekel)$/, ''); };
   const inhoud = (m, u) => m[u] ?? (['pak', 'bak', 'zak'].includes(u) ? m.pak ?? m.bak ?? m.zak : undefined) ?? MATEN[u];
 
+  /* Zelf toegevoegde ingrediënten: {naam, eiwit, kh, vet per 100 g, prijs en inhoud van een verpakking, gewicht per stuk}.
+     Ze staan bij de gedeelde instellingen, zodat iedereen in huis ze heeft. */
+  const eigen = () => Store.lijst('inst').filter(x => x.id.startsWith('ing.') && x.naam);
+  const woord = naam => { const k = kaal(naam); return ENKEL[k] || k; };
+  const alsRij = x => { const doos = x.inhoud || x.stuk, m = x.stuk ? { stuk: x.stuk } : {}; if (x.inhoud) for (const u of ['pak', 'bak', 'zak', 'pot', 'blik', 'fles']) m[u] = x.inhoud; return [null, x.eiwit || 0, x.kh || 0, x.vet || 0, x.prijs && doos ? x.prijs / doos * 1000 : 0, m, x]; };
+  /* Enkelvoud en meervoud zijn hetzelfde: zwuppel en zwuppels, bosbes en bosbessen */
+  const meer = (a, b) => a.length > 2 && b.startsWith(a) && /^('?s|e?n|[a-z]en)$/.test(b.slice(a.length));
+  const gelijk = s => { if (!s) return; const k = ENKEL[s] || s, l = eigen(), x = l.find(x => woord(x.naam) === k) || l.find(x => { const n = woord(x.naam); return meer(n, k) || meer(k, n); }); return x && alsRij(x); };
+  /* "verse zeekraal" hoort bij het eigen ingrediënt "zeekraal"; het langste past het best */
+  const bevat = s => { const x = eigen().filter(x => { const k = woord(x.naam); return k && [k, k.replace(/('?s|en)$/, '')].some(d => d.length > 2 && new RegExp(`(^| )${d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(e?n|'?s)?( |$)`).test(s)); }).sort((a, b) => b.naam.length - a.naam.length)[0]; return x && alsRij(x); };
+
   /* Eén ingrediënt: {g, waarde per 100 g, prijs in euro} of {mist: 'onbekend' | 'hoeveelheid'}; null als het niet meetelt */
   function lees(regel) {
     let { n, u, naam } = leesIng(regel), s = kaal(naam), maal = 1, vast = null;
     if (!s || /^(sap|rasp) van /.test(s)) return null;
-    if (isKruid(s)) return { g: 0, waarde: [0, 0, 0], prijs: { zak: 1, pak: 1, pot: 1.5, bos: 1.5, bak: 1.5 }[u] ? (n || 1) * (u === 'zak' || u === 'pak' ? 1 : 1.5) : 0.1 };
+    let rij = gelijk(s);
+    if (!rij && isKruid(s)) return { g: 0, waarde: [0, 0, 0], prijs: { zak: 1, pak: 1, pot: 1.5, bos: 1.5, bak: 1.5 }[u] ? (n || 1) * (u === 'zak' || u === 'pak' ? 1 : 1.5) : 0.1 };
     if (/^halve? /.test(s)) { n = (n || 1) * 0.5; s = s.replace(/^halve? /, ''); }
     for (const [re, g] of VOOR) if (!u && re.test(s)) { if (typeof g === 'string') u = g; else vast = g; if (n === null) n = 1; s = s.replace(re, ''); break; }
     if (/^(grote|flinke) /.test(s)) maal = 1.25; else if (/^(kleine?|mini) /.test(s)) maal = 0.75;
-    const zoek = t => t && VOEDING.find(([re]) => re.test(t)), rij = zoek(kern(s)) || zoek(s); if (!rij) return { mist: 'onbekend', naam };
+    const zoek = t => t && VOEDING.find(([re]) => re.test(t)), gewoon = zoek(kern(s)) || zoek(s);
+    rij = rij || gelijk(s) || gelijk(kern(s));
+    if (!rij) { const b = bevat(s); rij = b && (!gewoon || woord(b[6].naam).includes(' ')) ? b : gewoon; }
+    if (!rij) return { mist: 'onbekend', naam };
     const [, e, k, v, kilo, m] = rij;
     if (n === null) return e || k || v ? { mist: 'hoeveelheid', naam } : null;
     const stuk = m.stuk ?? m.bak ?? m.pak ?? m.zak ?? m.pot ?? m.blik ?? m.fles;
     const per = u === 'g' ? 1 : u === 'ml' ? m.ml || 1 : vast ?? (u ? inhoud(m, u) : stuk && stuk * maal);
-    return per ? { g: n * per, waarde: [e, k, v], prijs: n * per * kilo / 1000 } : { mist: 'hoeveelheid', naam };
+    return per ? { g: n * per, waarde: [e, k, v], prijs: n * per * kilo / 1000, zonderPrijs: !!rij[6] && !kilo, naam } : { mist: 'hoeveelheid', naam };
   }
 
   /* Voedingswaarde per persoon en kosten voor het hele recept, plus wat niet meegeteld kon worden */
   function reken(ing, personen) {
-    const som = [0, 0, 0], onbekend = [], hoeveelheid = []; let mee = 0, geld = 0;
+    const som = [0, 0, 0], onbekend = [], hoeveelheid = [], zonderPrijs = []; let mee = 0, geld = 0;
     for (const regel of ing || []) {
       const x = lees(regel); if (!x) continue;
-      if (x.mist) { (x.mist === 'onbekend' ? onbekend : hoeveelheid).push(x.naam); continue; }
+      if (x.mist) { const l = x.mist === 'onbekend' ? onbekend : hoeveelheid; if (!l.includes(x.naam)) l.push(x.naam); continue; }
+      if (x.zonderPrijs) zonderPrijs.push(x.naam);
       geld += x.prijs; if (x.g) mee++; x.waarde.forEach((w, i) => som[i] += w * x.g / 100);
     }
     const [eiwit, kh, vet] = som.map(x => mee ? Math.round(x / (personen > 0 ? personen : 2)) : null);
-    return { eiwit, kh, vet, kosten: mee ? Math.max(0.05, Math.round(geld * 20) / 20) : null, onbekend, hoeveelheid };
+    return { eiwit, kh, vet, kosten: mee ? Math.max(0.05, Math.round(geld * 20) / 20) : null, onbekend, hoeveelheid, zonderPrijs };
   }
 
   /* Lege en eerder vanzelf ingevulde waarden van een recept bijwerken; wat iemand zelf invulde blijft staan */
@@ -146,5 +162,5 @@ const Voeding = (() => {
     const b = reken(r.ing, r.personen), kan = open.filter(k => b[k] != null); if (!kan.length) return r;
     return { ...r, ...Object.fromEntries(kan.map(k => [k, b[k]])), vanzelf: VELDEN.filter(k => kan.includes(k)) };
   }
-  return { VELDEN, lees, reken, vul };
+  return { VELDEN, lees, reken, vul, eigen, woord };
 })();

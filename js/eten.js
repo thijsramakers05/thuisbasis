@@ -114,7 +114,7 @@ VIEWS.eten = {
   teken() {
     const e = S.eten; verf('e-tab', segment('etenTab', [['menu', 'Weekmenu'], ['recepten', 'Recepten'], ['idee', 'Nieuwe ideeën']], e.tab, 'Onderdeel van eten'));
     const doos = $('#e-in');
-    if (doos.dataset.tab !== e.tab) { doos.dataset.tab = e.tab; doos.innerHTML = { menu: '<div class="instel" id="e-kop"></div><div class="instel" id="e-inst"></div><div class="cijfers" id="e-tot"></div><ul class="kaart menulijst" id="e-menu"></ul>', recepten: `<div class="instel"><div class="zoek">${ic('zoek')}<input id="r-zoek" type="search" data-typ="receptZoek" aria-label="Zoek in recepten" placeholder="Zoek op naam of ingrediënt" value="${esc(e.zoek)}"></div><button class="knop vol" data-act="importeer">${ic('plus')}Uit tekst of link</button><button class="knop" data-act="receptNieuw">Zelf invullen</button></div><div class="instel" id="r-filter"></div><div class="recepten" id="r-lijst"></div>`, idee: '<div class="kaart"><p id="i-uitleg"></p><textarea id="i-wens" class="concept" rows="2" aria-label="Waar heb je zin in" placeholder="Waar heb je zin in? Bijvoorbeeld: iets Aziatisch, veel eiwit, binnen 25 minuten"></textarea><div class="rij" id="i-knop"></div></div><div class="menu" id="i-lijst" style="margin-top:14px"></div>' }[e.tab]; }
+    if (doos.dataset.tab !== e.tab) { doos.dataset.tab = e.tab; doos.innerHTML = { menu: '<div class="instel" id="e-kop"></div><div class="instel" id="e-inst"></div><div class="cijfers" id="e-tot"></div><ul class="kaart menulijst" id="e-menu"></ul>', recepten: `<div class="instel"><div class="zoek">${ic('zoek')}<input id="r-zoek" type="search" data-typ="receptZoek" aria-label="Zoek in recepten" placeholder="Zoek op naam of ingrediënt" value="${esc(e.zoek)}"></div><button class="knop vol" data-act="importeer">${ic('plus')}Uit tekst of link</button><button class="knop" data-act="receptNieuw">Zelf invullen</button><button class="knop" data-act="ingLijst">Eigen ingrediënten</button></div><div class="instel" id="r-filter"></div><div class="recepten" id="r-lijst"></div>`, idee: '<div class="kaart"><p id="i-uitleg"></p><textarea id="i-wens" class="concept" rows="2" aria-label="Waar heb je zin in" placeholder="Waar heb je zin in? Bijvoorbeeld: iets Aziatisch, veel eiwit, binnen 25 minuten"></textarea><div class="rij" id="i-knop"></div></div><div class="menu" id="i-lijst" style="margin-top:14px"></div>' }[e.tab]; }
     this[e.tab]();
   },
   menu() {
@@ -157,7 +157,7 @@ TYP.receptZoek = el => { S.eten.zoek = el.value; VIEWS.eten.recepten(); };
 function macroRegel(r) {
   const l = [['eiwit', 'eiwit'], ['kh', 'koolhydraten'], ['vet', 'vet']].filter(([k]) => r[k] != null).map(([k, t]) => `${nl(r[k], 0)} g ${t}`); if (!l.length) return '';
   const b = r.vanzelf?.length ? Voeding.reken(r.ing, r.personen) : null, mist = b ? [...b.onbekend, ...b.hoeveelheid] : [];
-  return `<p class="klein">Per persoon ${l.length > 1 ? l.slice(0, -1).join(', ') + ' en ' + l.at(-1) : l[0]}. Geschat, net als de kosten.${mist.length ? ` Niet meegeteld: ${esc(mist.join(', '))}.` : ''}</p>`;
+  return `<p class="klein">Per persoon ${l.length > 1 ? l.slice(0, -1).join(', ') + ' en ' + l.at(-1) : l[0]}. Geschat, net als de kosten.${mist.length ? ` Niet meegeteld: ${esc(mist.join(', '))}.${b.onbekend.length ? ' Toevoegen kan via Bewerken.' : ''}` : ''}</p>`;
 }
 const veiligeLink = u => /^https:\/\/\S+$/.test(u || '') ? u : '';
 ACT.recept = el => {
@@ -194,12 +194,13 @@ function receptForm(r, titel) {
     ${veld('Ingrediënten, één per regel', `<textarea name="ing" id="f-ing" rows="7" data-typ="receptIng" placeholder="250 g kipfilet&#10;1 blik tomatenblokjes">${esc((r.ing || []).join('\n'))}</textarea>`)}
     ${veld('Kruiden, één per regel', `<textarea name="kruiden" id="f-kruiden" rows="4" placeholder="1 tl komijn&#10;1 tl paprikapoeder">${esc(eigenKruiden(r).join('\n'))}</textarea>`)}
     ${veld('Bereiding, één stap per regel', `<textarea name="stappen" id="f-stappen" rows="5">${esc((r.stappen || []).join('\n'))}</textarea>`)}
-    <div class="macro"><p class="klein">Vanzelf uitgerekend uit de ingrediënten, je mag het aanpassen. Voedingswaarden zijn in gram per persoon.</p><div class="g3">${g('eiwit', 'Eiwit', '1', macro)}${g('kh', 'Koolhydraten', '1', macro)}${g('vet', 'Vet', '1', macro)}</div><div class="g2"><div class="uitk"><span>Kcal per persoon</span><b class="num" id="f-kcal"></b></div>${g('kosten', 'Kosten totaal (€)', '0.05', macro)}</div><div id="f-macro"></div></div>
+    <div class="macro"><p class="klein">Vanzelf uitgerekend uit de ingrediënten, je mag het aanpassen. Voedingswaarden zijn in gram per persoon.</p><div class="g3">${g('eiwit', 'Eiwit', '1', macro)}${g('kh', 'Koolhydraten', '1', macro)}${g('vet', 'Vet', '1', macro)}</div><div class="g2"><div class="uitk"><span>Kcal per persoon</span><b class="num" id="f-kcal"></b></div>${g('kosten', 'Kosten totaal (€)', '0.05', macro)}</div><div id="f-macro"></div><div id="ei-doos"></div></div>
     ${veld('Link naar de bron', `<input name="bron" id="f-bron" type="url" value="${esc(r.bron || '')}" placeholder="https://">`)}
     <label class="ch"><input type="checkbox" name="eigen"${r.eigen ? ' checked' : ''}>Op jullie lijst met lekkere gerechten</label>
     <div class="rij"><button class="knop vol duw">Opslaan</button></div>`,
   fd => {
     const t = k => (fd.get(k) || '').trim(), n = k => parseFloat(t(k).replace(',', '.')) || null, m = k => t(k) === '' ? null : Math.max(0, parseFloat(t(k).replace(',', '.')) || 0), regels = k => opRegels(t(k)); if (!t('naam')) { $('#f-naam').focus(); return false; }
+    if ($$('#ei-doos input[type=number]').some(x => x.value) && !ACT.ingBinnenBewaar()) return false; for (const k of ['eiwit', 'kh', 'vet', 'kosten']) fd.set(k, $('#f-' + k).value);
     doe(`${t('naam')} opgeslagen`, () => Store.zet('recept', r.id || nieuwId(), { ...r, naam: t('naam'), min: n('min') || 30, personen: n('personen') || 2, soort: t('soort'), ing: regels('ing'), kruiden: regels('kruiden'), stappen: regels('stappen'), eiwit: m('eiwit'), kh: m('kh'), vet: m('vet'), vanzelf: Voeding.VELDEN.filter(k => m(k) !== null && !S.macro.has(k)), kosten: n('kosten'), bron: veiligeLink(t('bron')), eigen: !!fd.get('eigen') }));
   });
   macroBij();
@@ -213,8 +214,9 @@ function macroBij(laat) {
   for (const k of V) if (!S.macro.has(k) && k !== laat) f[k].value = k === 'kosten' ? bedrag(b[k]) : b[k] ?? '';
   const nu = Object.fromEntries(V.map(k => [k, f[k].value === '' ? null : +f[k].value])), tot = kcal(nu), anders = b.eiwit != null && V.some(k => S.macro.has(k) && nu[k] !== b[k]);
   verf('f-kcal', tot ? String(tot) : '–');
-  verf('f-macro', [b.onbekend.length ? `<p class="let"><span>Niet meegeteld, want onbekend: ${esc(b.onbekend.join(', '))}. Pas de getallen zo nodig zelf aan.</span></p>` : '',
+  verf('f-macro', [b.onbekend.length ? `<div class="let onb"><span>Nog onbekend, dus niet meegeteld:</span>${b.onbekend.map(x => `<button type="button" class="knop" data-act="ingBinnen" data-id="${esc(x)}">${ic('plus')}${esc(x)} toevoegen</button>`).join('')}</div>` : '',
     b.hoeveelheid.length ? `<p class="let"><span>Niet meegeteld, want zonder duidelijke hoeveelheid: ${esc(b.hoeveelheid.join(', '))}. Schrijf bijvoorbeeld 1 el of 200 g ervoor.</span></p>` : '',
+    b.zonderPrijs.length ? `<p class="klein">Zonder prijs, dus niet in de kosten: ${esc(b.zonderPrijs.join(', '))}.</p>` : '',
     anders ? `<div class="rij klein"><span>Uit de ingrediënten komt ${b.eiwit} g eiwit, ${b.kh} g koolhydraten, ${b.vet} g vet en ${euro(b.kosten)}.</span><button type="button" class="knop" data-act="macroNeem">Neem over</button></div>` : ''].join(''));
 }
 TYP.receptIng = () => macroBij();
@@ -224,9 +226,50 @@ ACT.macroNeem = () => { S.macro.clear(); macroBij(); };
 /* Eén keer per keer openen: recepten met lege of vanzelf ingevulde waarden opnieuw uitrekenen, want de lijst groeit mee met de app. */
 let receptenBijgewerkt = false;
 function receptenBij() {
-  if (receptenBijgewerkt || !Store.klaar || !Store.laatst || Store.traag) return; receptenBijgewerkt = true;
+  if (receptenBijgewerkt || !Store.klaar || !Store.laatst || Store.traag) return; receptenBijgewerkt = true; rekenRecepten();
+}
+function rekenRecepten() {
   for (const r of Store.lijst('recept')) { const v = Voeding.vul(r), deel = Object.fromEntries([...Voeding.VELDEN, 'vanzelf'].filter(k => JSON.stringify(v[k]) !== JSON.stringify(r[k])).map(k => [k, v[k]])); if (Object.keys(deel).length) Store.wijzig('recept', r.id, deel); }
 }
+
+/* ---------- eigen ingrediënten ---------- */
+function ingVelden(v = {}) {
+  const g = (n, l) => veld(l, `<input type="number" min="0" step="any" inputmode="decimal" id="ei-${n}" value="${v[n] ?? ''}">`);
+  return `${veld('Naam', `<input id="ei-naam" maxlength="60" value="${esc(v.naam || '')}">`)}
+    <p class="klein">Per 100 gram of 100 ml, dit staat op de verpakking.</p><div class="g3">${g('eiwit', 'Eiwit')}${g('kh', 'Koolhydraten')}${g('vet', 'Vet')}</div>
+    <p class="klein">Prijs en inhoud van één verpakking. Het gewicht van 1 stuk hoeft alleen als je het per stuk telt.</p><div class="g3">${g('prijs', 'Prijs (€)')}${g('inhoud', 'Inhoud (g)')}${g('stuk', '1 stuk (g)')}</div>
+    <p class="let" id="ei-fout" role="alert" hidden></p>`;
+}
+/* Leest en controleert de velden hierboven. Geeft null en een uitleg in beeld als er iets niet klopt. */
+function ingLees() {
+  const w = k => { const x = parseFloat($('#ei-' + k).value.replace(',', '.')); return x >= 0 ? Math.round(x * 100) / 100 : null; }, naam = $('#ei-naam').value.replace(/\s+/g, ' ').trim();
+  const v = { naam, eiwit: w('eiwit'), kh: w('kh'), vet: w('vet'), prijs: w('prijs') || null, inhoud: w('inhoud') || null, stuk: w('stuk') || null }, som = (v.eiwit || 0) + (v.kh || 0) + (v.vet || 0);
+  const fout = !Voeding.woord(naam) ? ['naam', 'Vul een naam in.'] : [v.eiwit, v.kh, v.vet].every(x => x === null) ? ['eiwit', 'Vul eiwit, koolhydraten of vet in. Een 0 mag ook.']
+    : som > 101 ? ['eiwit', `Samen is dit ${nl(som, 0)} gram, en dat past niet in 100 gram. Controleer de getallen.`] : v.prijs && !v.inhoud && !v.stuk ? ['inhoud', 'Vul ook de inhoud van de verpakking in, dan kan ik de prijs verdelen.'] : null;
+  const p = $('#ei-fout'); p.hidden = !fout; p.textContent = fout ? fout[1] : ''; if (fout) $('#ei-' + fout[0]).focus();
+  return fout ? null : v;
+}
+function ingBewaar(v, id) {
+  const zelfde = Voeding.eigen().filter(x => x.id !== id && Voeding.woord(x.naam) === Voeding.woord(v.naam)); id = id || zelfde.shift()?.id || 'ing.' + nieuwId();
+  doe(`${hoofdletter(v.naam)} opgeslagen`, () => { zelfde.forEach(x => Store.weg('inst', x.id)); Store.zet('inst', id, v); rekenRecepten(); });
+}
+/* In het receptformulier, zodat je recept open blijft staan */
+ACT.ingBinnen = el => {
+  $('#ei-doos').innerHTML = `<div class="eigening"><h3>Ingrediënt toevoegen</h3>${ingVelden({ naam: el.dataset.id })}<div class="rij"><button type="button" class="knop" data-act="ingBinnenDicht">Niet nu</button><button type="button" class="knop vol duw" data-act="ingBinnenBewaar">Bewaar ingrediënt</button></div></div>`;
+  $('#ei-eiwit').focus({ preventScroll: true }); $('.eigening').scrollIntoView({ block: 'nearest' });
+};
+ACT.ingBinnenDicht = () => { $('#ei-doos').innerHTML = ''; };
+ACT.ingBinnenBewaar = () => { const v = ingLees(); if (!v) return false; ingBewaar(v); ACT.ingBinnenDicht(); macroBij(); return true; };
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('#ei-doos input')) { e.preventDefault(); ACT.ingBinnenBewaar(); } });
+/* Het hele lijstje, om iets aan te passen of weg te halen */
+ACT.ingLijst = () => {
+  const l = Voeding.eigen().sort((a, b) => a.naam.localeCompare(b.naam));
+  dialoog('Eigen ingrediënten', `<p class="klein">Deze gaan voor op de ingebouwde lijst. Zo kun je ook een product toevoegen dat hij al kent, met jouw eigen waarden en prijs.</p>
+    <ul class="regels">${l.map(x => `<li><div><button class="titel" data-act="ingOpen" data-id="${x.id}">${esc(x.naam)}</button><div class="meta">${nl(x.eiwit || 0)} g eiwit, ${nl(x.kh || 0)} g koolhydraten, ${nl(x.vet || 0)} g vet${x.prijs ? `, ${euro(x.prijs)} per ${nl(x.inhoud || x.stuk, 0)} g` : ''}</div></div><button class="ico" data-act="ingWeg" data-id="${x.id}" aria-label="${esc(x.naam)} verwijderen">${ic('weg')}</button></li>`).join('') || '<li class="leeg">Nog niets toegevoegd.</li>'}</ul>
+    <div class="rij"><button class="knop vol duw" data-act="ingOpen">${ic('plus')}Nieuw ingrediënt</button></div>`);
+};
+ACT.ingOpen = el => { const id = el.dataset.id, v = id ? Store.haal('inst', id) : {}; dialoog(id ? 'Ingrediënt aanpassen' : 'Nieuw ingrediënt', `${ingVelden(v)}<div class="rij"><button type="button" class="knop" data-act="ingLijst">Terug</button><button class="knop vol duw">Opslaan</button></div>`, () => { const n = ingLees(); if (!n) return false; ingBewaar(n, id); ACT.ingLijst(); }); };
+ACT.ingWeg = el => { const x = Store.haal('inst', el.dataset.id); if (!x) return; doe(`${hoofdletter(x.naam)} verwijderd`, () => { Store.weg('inst', x.id); rekenRecepten(); }); ACT.ingLijst(); };
 
 /* ---------- importeren: tekst, link of het antwoord van Claude ---------- */
 const RECEPTVORM = '{"naam":string,"soort":"kip"|"rund"|"varken"|"vis"|"vega","min":minuten,"personen":getal,"ing":["500 g kipfilet","1 ui"],"kruiden":["1 tl komijn"],"stappen":[string],"eiwit":gram per persoon,"kh":gram per persoon,"vet":gram per persoon,"kosten":geschatte euro totaal}. Zet kruiden en specerijen alleen in "kruiden", met hoeveelheid';
