@@ -9,7 +9,7 @@ function boodschappen(bereik = S.bood.bereik) {
   const m = new Map(), huis = [], dagen = bereikDagen(bereik), week = maandagVan(dagen[0] || vandaag());
   const bij = (g, voor, extra) => { const k = sleutel(g.naam) + '|' + g.u; let x = m.get(k); if (!x) m.set(k, x = { k, sl: sleutel(g.naam), naam: g.naam, u: g.u, n: 0, nMenu: 0, afd: g.afd || afdVan(g.naam), voor: [], vast: [] }); x.n += g.n || 0; if (extra) x.vast.push(extra); else x.nMenu += g.n || 0; if (!x.voor.includes(voor)) x.voor.push(voor); };
   for (const d of dagen) {
-    const mn = Store.haal('menu', d), r = mn?.recept && !mn.uit && !mn.gekookt && Store.haal('recept', mn.recept); if (!r) continue;
+    const mn = Store.haal('menu', d), r = mn?.recept && !mn.uit && !mn.gekookt && gerecht(d); if (!r) continue;
     const f = (mn.personen || 2) / (r.personen || 2); for (const i of r.ing.map(leesIng)) bij({ ...i, n: i.n ? i.n * f : 0 }, r.naam);
   }
   const vr = Store.lijst('voorraad'), uit = [];

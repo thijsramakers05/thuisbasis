@@ -113,9 +113,9 @@ const Gymbie = (() => {
     const zet = (d, x) => {
       const k = hash(x.key); let id = `g-${ik.slice(0, 8)}-${d}-${k}`; while (nieuw.has(id)) id += 'b';
       const er = Store.haal('training', id), w = x.tpl && g.workouts.get(x.tpl), s = x.s, u = s && new Date(s.start);
-      const zelfdeDag = vaak.filter(t => t.tijd && dow(t.datum) === dow(d)), tijd = er ? er.tijd ?? null : d < nu ? null : (zelfdeDag.find(t => t.k === k) || zelfdeDag[0])?.tijd ?? null;
+      const zelfdeDag = vaak.filter(t => t.tijd && dow(t.datum) === dow(d)), eerder = er || d < nu ? null : zelfdeDag.find(t => t.k === k) || zelfdeDag[0], tijd = (er || eerder)?.tijd ?? null, meld = (er || eerder)?.meld ?? null;
       nieuw.set(id, { naam: x.naam.slice(0, 80), datum: d, tijd, duur: er?.zelf ? er.duur : x.minuten || duurVan(x.tpl) || er?.duur || 70, zelf: !!er?.zelf, gedaan: !!s, echt: s ? `${pad(u.getHours())}:${pad(u.getMinutes())}` : null, echtDuur: s ? minuten(s) : null,
-        oefeningen: w ? (w.items || []).map(i => g.oefeningen.get(i.exerciseId)).filter(Boolean).slice(0, 20) : [], bron: 'gymbie', van: ik, k });
+        ...(meld ? { meld } : {}), oefeningen: w ? (w.items || []).map(i => g.oefeningen.get(i.exerciseId)).filter(Boolean).slice(0, 20) : [], bron: 'gymbie', van: ik, k });
     };
     for (let d = van; d <= tot; d = plus(d, 1)) dag(d).forEach(x => zet(d, x));
     duurschema(g, nu, tot).forEach(x => zet(x.datum, x));

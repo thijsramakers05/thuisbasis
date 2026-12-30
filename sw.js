@@ -1,9 +1,9 @@
 'use strict';
 /* Zorgt dat Thuisbasis meteen opent en ook zonder internet werkt. De versie wordt bij het online zetten ingevuld. */
-const VERSIE = '21cbb83c14';
+const VERSIE = 'e7e1aa861d';
 const CACHE = 'thuisbasis-' + VERSIE, LETTERS = 'thuisbasis-letters';
 const BESTANDEN = ['index.html', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
-  ...['weergave', 'lib', 'data', 'voeding', 'wolk', 'store', 'kern', 'gymbie', 'agenda', 'melding', 'vandaag', 'week', 'eten', 'boodschappen', 'streep', 'scan', 'ik', 'deur', 'installeer', 'start'].map(n => `js/${n}.js`)];
+  ...['weergave', 'lib', 'data', 'voeding', 'wolk', 'store', 'kern', 'gymbie', 'agenda', 'melding', 'vandaag', 'week', 'erbij', 'eten', 'boodschappen', 'streep', 'scan', 'ik', 'deur', 'installeer', 'start'].map(n => `js/${n}.js`)];
 const BASIS = new URL('./', self.location).href;
 
 /* Alles of niets: een leeg of ontbrekend bestand houdt de nieuwe versie tegen. */

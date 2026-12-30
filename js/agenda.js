@@ -199,6 +199,8 @@ ACT.agendaKlaar = async el => {
 /* Eén afspraak bekijken */
 function agendaDialoog(x) {
   const dag = hoofdletter(dagNaam(x.van)), eind = x.duur ? naarTijd((naarMin(x.tijd) + x.duur) % 1440) : '';
-  dialoog(x.titel, `<p>${esc(x.tijd ? `${dag}, ${x.tijd}${eind ? ` tot ${eind}` : ''}` : x.tot > x.van ? `${dag} t/m ${dagNaam(x.tot)}` : `${dag}, hele dag`)}</p>${x.plek ? `<p>${ic('thuis')} ${esc(x.plek)}</p>` : ''}<p class="let">${ic('slot')}Uit de agenda ${esc(x.agenda)}. Je kunt hem hier alleen bekijken.</p>
-    <div class="rij"><button type="button" class="knop" data-act="agendaLijst">Agenda's beheren</button></div>`);
+  dialoog(x.titel, `<p>${esc(x.tijd ? `${dag}, ${x.tijd}${eind ? ` tot ${eind}` : ''}` : x.tot > x.van ? `${dag} t/m ${dagNaam(x.tot)}` : `${dag}, hele dag`)}</p>${x.plek ? `<p>${ic('thuis')} ${esc(x.plek)}</p>` : ''}<p class="let">${ic('slot')}Uit de agenda ${esc(x.agenda)}. De tijd en de naam kun je hier niet wijzigen.</p>
+    ${x.tijd ? meldVeld(x, 'Geldt voor alles met deze naam in deze agenda, alleen voor jou.') : ''}
+    <div class="rij"><button type="button" class="knop" data-act="agendaLijst">Agenda's beheren</button>${x.tijd ? '<button class="knop vol duw">Opslaan</button>' : ''}</div>`,
+  x.tijd ? fd => { const v = meldLees(fd); if (v !== Melding.keus(x)) doe('Opgeslagen', () => Melding.zetPunt(x, v)); } : null);
 }

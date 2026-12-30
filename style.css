@@ -203,5 +203,7 @@ label.ch { display: flex; gap: 10px; align-items: center; min-height: 44px; font
 #dlg-toast { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%; translate: -50% 0; z-index: 60; margin: 0; width: max-content; max-width: calc(100vw - 32px); background: light-dark(#1b1e33, #262a44); color: #f2f3fb; border: 1px solid #ffffff2e; border-radius: 22px; padding: 12px 20px; font-weight: 600; box-shadow: 0 14px 40px #0008 }
 /* meldingen */
 #m-stand { display: grid; gap: 12px } #m-stand p { margin: 0 } .mkeus { display: grid; gap: 4px; border-top: 1px solid var(--lijn); padding-top: 12px } .mkeus p { margin: 0 }
-.mrij { display: flex; gap: 12px; align-items: center } .mrij .ch { flex: 1; min-width: 0 } .mrij input[type=time] { width: 118px; flex: none } .mrij select { width: 158px; flex: none } .msub { padding-inline-start: 30px } .msub label.ch span { overflow-wrap: anywhere }
-.mkeus:has(.mrij .ch input:not(:checked)) :is(.msub, .mrij > input, .mrij > select) { display: none }
+.mregel { display: flex; gap: 12px; align-items: center } .mregel .ch { flex: 1; min-width: 0 } .mregel input[type=time] { width: 118px; flex: none } .mregel select { width: 158px; flex: none } .msub { padding-inline-start: 30px } .msub label.ch span { overflow-wrap: anywhere }
+.mkeus:has(.mregel .ch input:not(:checked)) :is(.msub, .mregel > input, .mregel > select) { display: none }
+/* wat eten we erbij */
+.erbij { display: flex; gap: 4px; align-items: center; font-size: 15px } .erbij .ico { margin: -10px 0 } .erbij button:first-child { text-decoration: underline; text-decoration-color: var(--rand); text-underline-offset: 4px; min-height: 32px } .erbij button:first-child:hover { text-decoration-color: currentColor } .v[hidden] { display: none }

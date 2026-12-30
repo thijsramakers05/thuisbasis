@@ -13,7 +13,7 @@ function kruidenVan(r) {
 }
 const zoekTekst = r => (r.naam + ' ' + r.ing.join(' ') + ' ' + eigenKruiden(r).join(' ')).toLowerCase();
 const bevat = (r, woorden) => woorden.filter(w => { const k = sleutel(w); return k && (eigenKruiden(r).some(i => leesIng(i).naam.toLowerCase().split(' ').includes(k)) || (r.ing || []).some(i => sleutel(leesIng(i).naam).includes(k)) || r.naam.toLowerCase().includes(k)); });
-const verboden = r => bevat(r, klusjes(inst().nooit));
+const verboden = r => bevat(Erbij.zonder(r), klusjes(inst().nooit)); // een groente die per dag wisselt telt niet mee
 const apartRegel = r => { const a = bevat(r, klusjes(inst().apart)); return a.length ? `<p class="let">${ic('ik')}<span>${esc(hoofdletter(a.join(' en ')))} apart houden: ${apartMij() ? `jij niet, ${esc(anderNaam() || 'de ander')} wel` : `${esc(anderNaam() || 'de ander')} niet, jij wel`}.</span></p>` : ''; };
 /* Wie lust de aparte ingrediënten niet? Zonder keuze is dat wie het dashboard begon. */
 const apartMij = () => { const v = inst().apartVan; return Store.lid(v) ? v === Store.ik : !!Store.mij?.maker; };
@@ -31,13 +31,18 @@ const ontdooien = () => [[vandaag(), 'vanavond'], [plus(vandaag(), 1), 'morgen']
 ACT.ontdooid = el => doe('Verplaatst naar de koelkast', () => el.dataset.id.split(',').forEach(id => Store.wijzig('voorraad', id, { plek: 'Koelkast' })));
 
 /* ---------- voorstellen ---------- */
-function stelVoor(d, niet = []) {
-  const ma = maandagVan(d), w = weekInst(ma), m = Store.haal('menu', d) || {}, pref = m.pref || 'auto', items = dagItems(d).filter(x => x.soort !== 'agenda' || x.eten);
+/* Wat vraagt deze dag: de voorkeur van de dag of week, een drukke avond, een training */
+function dagWens(d) {
+  const w = weekInst(maandagVan(d)), pref = Store.haal('menu', d)?.pref || 'auto', items = dagItems(d).filter(x => x.soort !== 'agenda' || x.eten);
   const druk = items.find(x => x.tijd && naarMin(x.tijd) + (x.soort === 'training' ? x.duur : 0) >= 17.5 * 60 && naarMin(x.tijd) < 21 * 60), training = items.some(x => x.soort === 'training' && !x.kijk);
+  return { w, pref, druk, training, wilE: pref === 'eiwit' || (pref === 'auto' && (w.eiwit || training)), wilS: pref === 'snel' || (pref === 'auto' && !!(w.snel || druk)), wilB: pref === 'budget' || (pref === 'auto' && w.budget) };
+}
+function stelVoor(d, niet = []) {
+  const ma = maandagVan(d), { w, pref, druk, training, wilE, wilS, wilB } = dagWens(d);
   const gebruikt = new Set(); for (let i = -7; i <= 7; i++) if (i) { const x = Store.haal('menu', plus(d, i)); if (x?.recept && !x.uit) gebruikt.add(x.recept); }
   const soortBij = n => { const x = Store.haal('menu', plus(d, n)); return x?.recept ? Store.haal('recept', x.recept)?.soort : null; }, buur = [soortBij(-1), soortBij(1)];
   const nieuwAl = weekDagen(ma).filter(x => x !== d).filter(x => { const y = Store.haal('menu', x); const r = y?.recept && Store.haal('recept', y.recept); return r && !r.eigen; }).length;
-  const wilE = pref === 'eiwit' || (pref === 'auto' && (w.eiwit || training)), wilS = pref === 'snel' || (pref === 'auto' && (w.snel || druk)), wilB = pref === 'budget' || (pref === 'auto' && w.budget);
+
   const vr = Store.lijst('voorraad').filter(x => !x.genoeg && [AFDELINGEN[2]].includes(afdVan(x.naam)));
   let kan = Store.lijst('recept').filter(r => !niet.includes(r.id) && !verboden(r).length);
   const streng = kan.filter(r => !gebruikt.has(r.id) && (r.eigen || nieuwAl < w.nieuw)); if (streng.length) kan = streng;
@@ -53,7 +58,7 @@ function stelVoor(d, niet = []) {
 }
 /* Was dit gerecht al gekookt? Dan gaat precies terug wat er toen uit de voorraad is gehaald. */
 const kookTerug = d => { const m = Store.haal('menu', d); if (!m?.gekookt) return; (m.af || []).forEach(x => naarVoorraad(x.naam, x.n, x.u, x.plek)); Store.wijzig('menu', d, { gekookt: false, af: null }); };
-const zetMenu = (d, x) => { kookTerug(d); Store.wijzig('menu', d, { personen: 2, uit: null, gekookt: false, ...x, vb: false }); };
+const zetMenu = (d, x) => { kookTerug(d); const r = x.recept && Store.haal('recept', x.recept); Store.wijzig('menu', d, { personen: 2, uit: null, gekookt: false, erbij: r ? Erbij.stel(d, r) : null, ...x, vb: false }); };
 ACT.menuWissel = el => {
   const d = el.dataset.id, m = Store.haal('menu', d), gezien = S.gezien?.d === d ? S.gezien.l : []; if (m?.recept) gezien.push(m.recept);
   let x = stelVoor(d, gezien); if (!x) { gezien.length = 0; if (m?.recept) gezien.push(m.recept); x = stelVoor(d, gezien); }
@@ -68,7 +73,7 @@ const vulWeek = alles => {
 };
 ACT.menuVul = () => vulWeek(false); ACT.menuNieuw = () => vulWeek(true);
 ACT.gekookt = el => {
-  const d = el.dataset.id, m = Store.haal('menu', d), r = Store.haal('recept', m.recept);
+  const d = el.dataset.id, m = Store.haal('menu', d), r = gerecht(d);
   if (m.gekookt) return doe('Toch niet gekookt. De voorraad is teruggezet.', () => kookTerug(d));
   doe('Gekookt. De gebruikte voorraad is bijgewerkt.', () => {
     const f = (m.personen || 2) / (r.personen || 2), af = [];
@@ -122,14 +127,14 @@ VIEWS.eten = {
       ${segment('weekDagen', [[4, 'Ma t/m do'], [7, 'Hele week']].map(([a, b]) => [a, b]), w.dagen, 'Welke dagen')}<button class="knop vol" data-act="menuVul">Vul lege dagen</button><button class="knop" data-act="menuNieuw">${ic('wissel')}Nieuw voorstel</button>`);
     verf('e-inst', `<span class="klein">Voorkeur deze week</span>${[['eiwit', 'Veel eiwit'], ['snel', 'Snel klaar'], ['budget', 'Goedkoop']].map(([k, t]) => `<button class="knop schakel" data-act="weekKeus" data-id="${k}" aria-pressed="${!!w[k]}">${t}</button>`).join('')}
       <label class="rij klein">Nieuwe gerechten <select id="e-nieuw" data-wijzig="weekNieuw" style="width:auto">${opties([[0, 'geen'], [1, 'hooguit 1'], [2, 'hooguit 2'], [7, 'maakt niet uit']], w.nieuw)}</select></label><label class="rij klein">Budget € <input type="number" id="e-max" min="0" step="5" value="${w.max}" data-wijzig="weekMax" style="width:84px"></label>`);
-    const thuis = dagen.map(d => ({ m: Store.haal('menu', d) })).filter(x => x.m?.recept && !x.m.uit).map(x => ({ ...x, r: Store.haal('recept', x.m.recept) })).filter(x => x.r);
+    const thuis = dagen.map(d => ({ m: Store.haal('menu', d) })).filter(x => x.m?.recept && !x.m.uit).map(x => ({ ...x, r: gerecht(x.m.id) })).filter(x => x.r);
     const kost = thuis.reduce((n, x) => n + (kostVoor(x.r, x.m.personen) || 0), 0), ei = thuis.map(x => x.r.eiwit).filter(Boolean);
     verf('e-tot', `<div><span class="mono">Thuis eten</span><b class="num">${thuis.length}<small> / ${dagen.length}</small></b></div><div><span class="mono">Eiwit per avond</span><b class="num">${ei.length ? Math.round(ei.reduce((a, b) => a + b) / ei.length) : '–'}<small> gram</small></b></div><div><span class="mono">Geschatte kosten</span><b class="num">${euro(kost)}</b></div><div><span class="mono">Budget</span>${w.max ? `<b class="num">${euro(w.max).replace(',00', '')} <small>${kost > w.max ? `${euro(kost - w.max)} erboven` : `nog ${euro(w.max - kost)}`}</small></b><div class="balk" role="img" aria-label="${euro(kost)} van ${euro(w.max)}"><i style="width:${Math.min(100, kost / w.max * 100)}%${kost > w.max ? ';background:var(--rood)' : ''}"></i></div>` : '<p class="klein">Vul hierboven een bedrag in.</p>'}</div>`);
     verf('e-menu', dagen.map(d => {
-      const m = Store.haal('menu', d) || {}, r = m.recept && Store.haal('recept', m.recept), it = dagItems(d), tr = it.filter(x => x.soort === 'training').sort((a, b) => a.kijk - b.kijk)[0];
+      const m = Store.haal('menu', d) || {}, r = gerecht(d), it = dagItems(d), tr = it.filter(x => x.soort === 'training').sort((a, b) => a.kijk - b.kijk)[0];
       const p = m.personen || 2;
       return `<li class="mrij ${d === v ? 'v' : ''} ${d < v ? 'over' : ''}"><div class="mdag"><span class="mono">${DAGK[dow(d)]}</span><b class="num">${dat(d).getDate()}</b></div>
-        <div class="mwat">${m.uit ? '<p class="gerecht num">Niet thuis</p>' : r ? `<button class="gerecht num" data-act="recept" data-id="${r.id}" data-p="${p}">${esc(r.naam)}</button>` : '<p class="leeg">Nog niets gekozen</p>'}
+        <div class="mwat">${m.uit ? '<p class="gerecht num">Niet thuis</p>' : r ? `<button class="gerecht num" data-act="recept" data-id="${r.id}" data-d="${d}" data-p="${p}">${esc(r.naam)}</button>${erbijRegel(d, r, m)}` : '<p class="leeg">Nog niets gekozen</p>'}
           <div class="rij">${tr ? `<span class="chip geel">${ic('halter')}${esc(tr.titel)}</span>` : ''}${m.gekookt ? `<span class="chip">${ic('vink')}Gekookt</span>` : ''}${p !== 2 && !m.uit ? `<span class="chip">${p} pers.</span>` : ''}${m.pref && m.pref !== 'auto' ? `<span class="chip">${PREF[m.pref]}</span>` : ''}${m.reden && r && !m.uit ? `<span class="klein">${esc(m.reden)}</span>` : ''}</div>${r && !m.uit ? apartRegel(r) : ''}</div>
         ${r && !m.uit ? feiten(r, p) : '<span class="feiten"></span>'}
         <div class="mact">${r && !m.uit && !m.gekookt && d <= v ? `<button class="knop" data-act="gekookt" data-id="${d}">${ic('vink')}Gekookt</button>` : ''}${m.gekookt || m.uit ? '' : `<button class="knop" data-act="menuWissel" data-id="${d}">${ic('wissel')}${r ? 'Wissel' : 'Stel voor'}</button>`}<button class="knop" data-act="menuKies" data-id="${d}" aria-label="${hoofdletter(DAGEN[dow(d)])} aanpassen">${ic('pen')}Aanpassen</button></div></li>`;
@@ -160,8 +165,8 @@ function macroRegel(r) {
 }
 const veiligeLink = u => /^https:\/\/\S+$/.test(u || '') ? u : '';
 ACT.recept = el => {
-  const r = Store.haal('recept', el.dataset.id), p = +el.dataset.p || r.personen || 2, f = p / (r.personen || 2);
-  dialoog(r.naam, `${feiten(r, p)}${macroRegel(r)}${apartRegel(r)}
+  const { id, d } = el.dataset, m = d && Store.haal('menu', d), dag = m?.recept === id, r = dag ? gerecht(d) : Store.haal('recept', id), p = +el.dataset.p || r.personen || 2, f = p / (r.personen || 2), op = Erbij.open(r); S.receptP = p;
+  dialoog(r.naam, `${dag ? erbijRegel(d, r, m) : op.g || op.b ? `<p class="klein">Zet je dit in het weekmenu, dan stelt Thuisbasis elke keer ${op.g && op.b ? 'een groente en een bijgerecht' : op.g ? 'een groente' : 'een bijgerecht'} voor.</p>` : ''}${feiten(r, p)}${macroRegel(r)}${apartRegel(r)}
     <h3>Voor ${p} ${p === 1 ? 'persoon' : 'personen'}</h3><ul class="regels">${r.ing.map(leesIng).filter(i => !isKruid(i.naam)).map(i => { const n = i.n ? i.n * f : i.n; return `<li><div>${esc(toonNaam(i.naam, n, i.u))}</div><b>${hoeveel(n, i.u)}</b></li>`; }).join('')}</ul>
     <h3>Kruiden</h3><div id="r-kruid"></div>
     ${r.stappen?.length ? `<h3>Zo maak je het</h3><ol class="stappen">${r.stappen.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
@@ -187,22 +192,24 @@ ACT.receptNieuw = () => receptForm({ naam: '', min: 30, personen: 2, soort: 'kip
 ACT.receptWijzig = el => receptForm(Store.haal('recept', el.dataset.id));
 function receptForm(r, titel) {
   const g = (n, l, s = '1', extra = '') => veld(l, `<input type="number" min="0" step="${s}" inputmode="decimal" name="${n}" id="f-${n}" value="${n === 'kosten' ? bedrag(r[n]) : r[n] ?? ''}"${extra}>`), macro = ' data-typ="macroZelf" data-wijzig="macroKlaar"';
+  S.wissel = { g: r.wissel?.g ?? null, b: r.wissel?.b ?? null };
   S.macro = new Set(Voeding.VELDEN.filter(k => r[k] != null && !(r.vanzelf || []).includes(k)));
-  dialoog(titel || (r.id ? 'Recept bewerken' : 'Nieuw recept'), `${veld('Naam', `<input name="naam" id="f-naam" value="${esc(r.naam)}" maxlength="100" required>`)}
+  dialoog(titel || (r.id ? 'Recept bewerken' : 'Nieuw recept'), `${veld('Naam', `<input name="naam" id="f-naam" value="${esc(r.naam)}" maxlength="100" required data-typ="erbijRecept">`)}
     <div class="g3">${g('min', 'Minuten')}${g('personen', 'Personen', '1', ' data-typ="receptIng"')}${veld('Soort', `<select name="soort" id="f-soort">${opties(Object.entries(SOORTEN), r.soort || 'vega')}</select>`)}</div>
     ${veld('Ingrediënten, één per regel', `<textarea name="ing" id="f-ing" rows="7" data-typ="receptIng" placeholder="250 g kipfilet&#10;1 blik tomatenblokjes">${esc((r.ing || []).join('\n'))}</textarea>`)}
     ${veld('Kruiden, één per regel', `<textarea name="kruiden" id="f-kruiden" rows="4" placeholder="1 tl komijn&#10;1 tl paprikapoeder">${esc(eigenKruiden(r).join('\n'))}</textarea>`)}
     ${veld('Bereiding, één stap per regel', `<textarea name="stappen" id="f-stappen" rows="5">${esc((r.stappen || []).join('\n'))}</textarea>`)}
     <div class="macro"><p class="klein">Vanzelf uitgerekend uit de ingrediënten, je mag het aanpassen. Voedingswaarden zijn in gram per persoon.</p><div class="g3">${g('eiwit', 'Eiwit', '1', macro)}${g('kh', 'Koolhydraten', '1', macro)}${g('vet', 'Vet', '1', macro)}</div><div class="g2"><div class="uitk"><span>Kcal per persoon</span><b class="num" id="f-kcal"></b></div>${g('kosten', 'Kosten totaal (€)', '0.05', macro)}</div><div id="f-macro"></div><div id="ei-doos"></div></div>
     ${veld('Link naar de bron', `<input name="bron" id="f-bron" type="url" value="${esc(r.bron || '')}" placeholder="https://">`)}
+    <div><p class="klein">Elke keer een voorstel doen voor</p><label class="ch"><input type="checkbox" name="wg" data-typ="erbijRecept">De groente</label><label class="ch"><input type="checkbox" name="wb" data-typ="erbijRecept">De aardappel, rijst of pasta</label></div>
     <label class="ch"><input type="checkbox" name="eigen"${r.eigen ? ' checked' : ''}>Op jullie lijst met lekkere gerechten</label>
     <div class="rij"><button class="knop vol duw">Opslaan</button></div>`,
   fd => {
     const t = k => (fd.get(k) || '').trim(), n = k => parseFloat(t(k).replace(',', '.')) || null, m = k => t(k) === '' ? null : Math.max(0, parseFloat(t(k).replace(',', '.')) || 0), regels = k => opRegels(t(k)); if (!t('naam')) { $('#f-naam').focus(); return false; }
     if ($$('#ei-doos input[type=number]').some(x => x.value) && !ACT.ingBinnenBewaar()) return false; for (const k of ['eiwit', 'kh', 'vet', 'kosten']) fd.set(k, $('#f-' + k).value);
-    doe(`${t('naam')} opgeslagen`, () => Store.zet('recept', r.id || nieuwId(), { ...r, naam: t('naam'), min: n('min') || 30, personen: n('personen') || 2, soort: t('soort'), ing: regels('ing'), kruiden: regels('kruiden'), stappen: regels('stappen'), eiwit: m('eiwit'), kh: m('kh'), vet: m('vet'), vanzelf: Voeding.VELDEN.filter(k => m(k) !== null && !S.macro.has(k)), kosten: n('kosten'), bron: veiligeLink(t('bron')), eigen: !!fd.get('eigen') }));
+    doe(`${t('naam')} opgeslagen`, () => { Store.zet('recept', r.id || nieuwId(), { ...r, naam: t('naam'), min: n('min') || 30, personen: n('personen') || 2, soort: t('soort'), ing: regels('ing'), kruiden: regels('kruiden'), stappen: regels('stappen'), eiwit: m('eiwit'), kh: m('kh'), vet: m('vet'), vanzelf: Voeding.VELDEN.filter(k => m(k) !== null && !S.macro.has(k)), kosten: n('kosten'), bron: veiligeLink(t('bron')), eigen: !!fd.get('eigen'), wissel: S.wissel.g === null && S.wissel.b === null ? null : { ...S.wissel } }); erbijAanvullen(); });
   });
-  macroBij();
+  macroBij(); erbijVinkjes();
 }
 const opRegels = s => s.split('\n').map(x => x.trim()).filter(Boolean);
 const bedrag = x => x == null ? '' : (+x).toFixed(2);
@@ -218,14 +225,14 @@ function macroBij(laat) {
     b.zonderPrijs.length ? `<p class="klein">Zonder prijs, dus niet in de kosten: ${esc(b.zonderPrijs.join(', '))}.</p>` : '',
     anders ? `<div class="rij klein"><span>Uit de ingrediënten komt ${b.eiwit} g eiwit, ${b.kh} g koolhydraten, ${b.vet} g vet en ${euro(b.kosten)}.</span><button type="button" class="knop" data-act="macroNeem">Neem over</button></div>` : ''].join(''));
 }
-TYP.receptIng = () => macroBij();
+TYP.receptIng = () => { macroBij(); erbijVinkjes(); };
 TYP.macroZelf = el => { el.value === '' ? S.macro.delete(el.name) : S.macro.add(el.name); macroBij(el.name); };
 WIJZIG.macroKlaar = () => macroBij();
 ACT.macroNeem = () => { S.macro.clear(); macroBij(); };
 /* Eén keer per keer openen: recepten met lege of vanzelf ingevulde waarden opnieuw uitrekenen, want de lijst groeit mee met de app. */
 let receptenBijgewerkt = false;
 function receptenBij() {
-  if (receptenBijgewerkt || !Store.klaar || !Store.laatst || Store.traag) return; receptenBijgewerkt = true; rekenRecepten();
+  if (receptenBijgewerkt || !Store.klaar || !Store.laatst || Store.traag) return; receptenBijgewerkt = true; rekenRecepten(); erbijAanvullen();
 }
 function rekenRecepten() {
   for (const r of Store.lijst('recept')) { const v = Voeding.vul(r), deel = Object.fromEntries([...Voeding.VELDEN, 'vanzelf'].filter(k => JSON.stringify(v[k]) !== JSON.stringify(r[k])).map(k => [k, v[k]])); if (Object.keys(deel).length) Store.wijzig('recept', r.id, deel); }

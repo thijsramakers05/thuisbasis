@@ -48,22 +48,32 @@ const Melding = (() => {
   }
 
   /* ---------- wat wil je weten en wanneer ---------- */
-  const wens = () => ({ mVries: true, mVriesTijd: '20:00', mAfspraak: true, mVooraf: 30, mPlan: true, mHerhaal: false, mGewoonte: true, mGewoonteTijd: '21:00', mUit: [], ...Store.haal('eigen', 'algemeen') });
+  const wens = () => ({ mVries: true, mVriesTijd: '20:00', mAfspraak: true, mVooraf: 30, mPlan: true, mHerhaal: false, mGewoonte: true, mGewoonteTijd: '21:00', mUit: [], mPunt: {}, ...Store.haal('eigen', 'algemeen') });
+  /* Hoeveel minuten van tevoren? Een eigen keuze bij een afspraak gaat altijd voor. Die staat per persoon bij het blok of de training,
+     en voor een geabonneerde agenda bij je eigen instellingen (daar geldt hij voor alles met dezelfde naam). null = geen melding. */
+  const WOORD = [[/(^|[^a-z])((terug|op|video|beeld)?bellen|bel|belafspraak)(?![a-z])/i, 0], [/(^|[^a-z])(vertrek(ken)?|wegrijden|weggaan)(?![a-z])/i, 15]];
+  const punt = x => `${x.abo}|${x.titel}`;
+  function keus(x, w = wens()) { const v = x.soort === 'agenda' ? w.mPunt[punt(x)] : x.meld?.[Store.ik]; return v === 'geen' || (Number.isFinite(v) && v >= 0 && v <= 1440) ? v : null; }
+  function vanzelf(x, w = wens()) {
+    if (x.soort === 'training' || !w.mAfspraak) return null;
+    if (x.soort === 'agenda' ? w.mUit.includes(x.abo) : !w.mPlan || (x.herhaal?.length && !w.mHerhaal) || (x.door && x.door !== Store.ik && !x.samen)) return null; // een plan van een huisgenoot alleen als jullie het samen doen
+    return WOORD.find(([re]) => re.test(x.titel || ''))?.[1] ?? w.mVooraf;
+  }
+  const vooraf = (x, w) => { const k = keus(x, w); return k === 'geen' ? null : k ?? vanzelf(x, w); };
+  /* Bewaart de keuze voor een afspraak uit een geabonneerde agenda en ruimt op wat bij verwijderde agenda's hoorde */
+  const zetPunt = (x, v) => { const er = new Set(Agenda.lijst().map(a => a.id)), m = Object.fromEntries(Object.entries(wens().mPunt).filter(([k]) => k !== punt(x) && er.has(k.split('|')[0])).slice(-199)); if (v !== null) m[punt(x)] = v; Store.wijzig('eigen', 'algemeen', { mPunt: m }); };
+
   function plan() {
     const w = wens(), nu = Date.now(), dagen = Array.from({ length: VOORUIT }, (_, i) => plus(vandaag(), i)), groepen = {}, alle = [];
     const erbij = (groep, id, d, min, titel, tekst) => { const [j, m, dag] = d.split('-').map(Number), t = new Date(j, m - 1, dag, 0, min); if (t > nu && groepen[groep].length < 150) groepen[groep].push({ id, om: t.toISOString(), titel, tekst }); };
     const vries = dagen.map(d => [d, vriesVoor(plus(d, 1))]).filter(([, o]) => o && !o.vb).map(([dag, o]) => ({ dag, tekst: `Haal ${o.naam} uit de vriezer voor morgen: ${o.recept}` }));
-    if (w.mAfspraak) {
-      if (w.mPlan) groepen.dagplan = [];
-      /* Een agenda die hier nog niet is opgehaald blijft op de server staan zoals een ander toestel hem heeft klaargezet. */
-      for (const a of Agenda.lijst()) if (!w.mUit.includes(a.id)) { alle.push(a.id); if (Agenda.geladen(a)) groepen[a.id] = []; }
-      for (const d of dagen) for (const x of dagItems(d)) {
-        const groep = x.soort === 'blok' ? 'dagplan' : x.soort === 'agenda' ? x.abo : null; if (!groepen[groep] || !x.tijd || x.vb) continue;
-        /* Een plan van een huisgenoot alleen als jullie het samen doen */
-        if (x.soort === 'blok' && (x.gedaan || (x.herhaal?.length && !w.mHerhaal) || (x.door && x.door !== Store.ik && !x.samen))) continue;
-        if (x.soort === 'agenda' && x.van !== d) continue;
-        erbij(groep, `${d}.${groepen[groep].length}`, d, naarMin(x.tijd) - w.mVooraf, x.titel, `${w.mVooraf ? 'Begint om ' + x.tijd : 'Begint nu'}${x.plek ? ', ' + x.plek.split('\n')[0].slice(0, 80) : ''}`);
-      }
+    groepen.dagplan = [];
+    /* Een agenda die hier nog niet is opgehaald blijft op de server staan zoals een ander toestel hem heeft klaargezet. */
+    for (const a of Agenda.lijst()) { if ((!w.mAfspraak || w.mUit.includes(a.id)) && !Object.keys(w.mPunt).some(k => k.startsWith(a.id + '|'))) continue; alle.push(a.id); if (Agenda.geladen(a)) groepen[a.id] = []; }
+    for (const d of dagen) for (const x of dagItems(d)) {
+      const groep = x.soort === 'agenda' ? x.abo : 'dagplan'; if (!groepen[groep] || !x.tijd || x.vb || (x.soort === 'agenda' ? x.van !== d : x.gedaan)) continue;
+      const v = vooraf(x, w); if (v === null) continue;
+      erbij(groep, `${d}.${groepen[groep].length}`, d, naarMin(x.tijd) - v, x.titel, `${v >= 1440 ? 'Morgen om ' + x.tijd : v ? 'Begint om ' + x.tijd : 'Begint nu'}${x.plek ? ', ' + x.plek.split('\n')[0].slice(0, 80) : ''}`);
     }
     if (w.mGewoonte) {
       const g = Store.lijst('gewoonte').filter(x => !x.vb && !w.mUit.includes(x.id)).sort((a, b) => a.op - b.op); groepen.gewoonte = [];
@@ -92,8 +102,19 @@ const Melding = (() => {
   }
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'vandaag') location.hash = 'vandaag'; });
-  return { stand, aan, uit, wens, plan, peil, straks, stuur, nu() { if (timer) stuur(); }, get server() { return server; } };
+  return { stand, aan, uit, wens, plan, keus, vanzelf, zetPunt, peil, straks, stuur, nu() { if (timer) stuur(); }, get server() { return server; } };
 })();
+
+/* ---------- melding per afspraak ---------- */
+const MELDKEUS = [[0, 'Op het moment zelf'], [5, '5 min ervoor'], [10, '10 min ervoor'], [15, '15 min ervoor'], [30, '30 min ervoor'], [60, '1 uur ervoor'], [120, '2 uur ervoor'], [1440, '1 dag ervoor'], ['geen', 'Geen melding']];
+const meldTekst = v => (MELDKEUS.find(([k]) => k === (v ?? 'geen'))?.[1] || `${v} min ervoor`).toLowerCase();
+const meldVanzelf = x => `Vanzelf: ${meldTekst(Melding.vanzelf(x))}`;
+const meldVeld = (x, uitleg = '') => `<div>${veld(anderNaam() ? 'Melding voor jou' : 'Melding', `<select name="meld" id="f-meld">${opties([['', x.soort === 'training' ? 'Geen melding' : meldVanzelf(x)], ...MELDKEUS.filter(([k]) => x.soort !== 'training' || k !== 'geen')], Melding.keus(x) ?? '')}</select>`)}${uitleg || Melding.stand() !== 'aan' ? `<p class="klein" style="padding-top:6px">${uitleg}${Melding.stand() === 'aan' ? '' : `${uitleg ? ' ' : ''}Op dit toestel staan meldingen uit. Je krijgt ze op toestellen waar je ze hebt aangezet.`}</p>` : ''}</div>`;
+const meldLees = fd => { const v = fd.get('meld'); return !v ? null : v === 'geen' ? v : +v; };
+/* Bij een blok of training staat de keuze per persoon, want die delen jullie. */
+const meldBij = (x, v) => { const m = { ...x.meld }; if (v === null) delete m[Store.ik]; else m[Store.ik] = v; return Object.keys(m).length ? m : null; };
+/* Tijdens het typen laten zien wat er vanzelf gebeurt: bij "bellen" iets anders dan bij "tandarts" */
+TYP.meldBlok = () => { const f = $('#dlg form')?.elements, o = $('#f-meld option[value=""]'); if (o) o.textContent = meldVanzelf({ soort: 'blok', titel: f.titel.value, herhaal: $$('#dlg [name=her]:checked'), samen: f.samen.checked, door: $('#f-titel').dataset.door || Store.ik }); };
 
 /* ---------- scherm ---------- */
 const MELDFOUT = {
@@ -113,10 +134,10 @@ ACT.meldingen = () => {
   const w = Melding.wens(), c = (n, t, aan, v = '') => `<label class="ch"><input type="checkbox" name="${n}"${v ? ` value="${esc(v)}"` : ''}${aan ? ' checked' : ''}><span>${t}</span></label>`, tijd = (n, t, v) => `<input type="time" name="${n}" aria-label="${t}" value="${v}" required>`;
   const gew = Store.lijst('gewoonte').sort((a, b) => a.op - b.op), uit = id => w.mUit.includes(id);
   dialoog('Meldingen', `<div id="m-stand"></div>
-    <div class="mkeus"><div class="mrij">${c('mVries', '<b>Uit de vriezer halen</b>', w.mVries)}${tijd('mVriesTijd', 'Hoe laat', w.mVriesTijd)}</div><p class="klein">De avond voordat je vlees of vis uit de vriezer nodig hebt.</p></div>
-    <div class="mkeus"><div class="mrij">${c('mAfspraak', '<b>Afspraken</b>', w.mAfspraak)}<select name="mVooraf" aria-label="Hoe lang van tevoren">${opties([[0, 'Bij het begin'], [10, '10 min ervoor'], [15, '15 min ervoor'], [30, '30 min ervoor'], [60, '1 uur ervoor'], [120, '2 uur ervoor']], w.mVooraf)}</select></div>
-      <div class="msub">${c('mPlan', 'Uit het dagplan', w.mPlan)}${c('mHerhaal', 'Ook wat elke week terugkomt', w.mHerhaal)}${Agenda.lijst().map(a => c('mwel', esc(Agenda.naam(a)), !uit(a.id), a.id)).join('')}</div><p class="klein">Afspraken die de hele dag duren tellen niet mee.</p></div>
-    <div class="mkeus"><div class="mrij">${c('mGewoonte', '<b>Gewoontes die nog open staan</b>', w.mGewoonte)}${tijd('mGewoonteTijd', 'Hoe laat', w.mGewoonteTijd)}</div>
+    <div class="mkeus"><div class="mregel">${c('mVries', '<b>Uit de vriezer halen</b>', w.mVries)}${tijd('mVriesTijd', 'Hoe laat', w.mVriesTijd)}</div><p class="klein">De avond voordat je vlees of vis uit de vriezer nodig hebt.</p></div>
+    <div class="mkeus"><div class="mregel">${c('mAfspraak', '<b>Afspraken</b>', w.mAfspraak)}<select name="mVooraf" aria-label="Hoe lang van tevoren">${opties(MELDKEUS.filter(([k]) => k !== 'geen'), w.mVooraf)}</select></div>
+      <div class="msub">${c('mPlan', 'Uit het dagplan', w.mPlan)}${c('mHerhaal', 'Ook wat elke week terugkomt', w.mHerhaal)}${Agenda.lijst().map(a => c('mwel', esc(Agenda.naam(a)), !uit(a.id), a.id)).join('')}</div><p class="klein">Bij bellen krijg je hem op het moment zelf, bij vertrekken 15 minuten ervoor. Wil je bij een afspraak iets anders? Open die afspraak en kies het daar. Afspraken die de hele dag duren tellen niet mee.</p></div>
+    <div class="mkeus"><div class="mregel">${c('mGewoonte', '<b>Gewoontes die nog open staan</b>', w.mGewoonte)}${tijd('mGewoonteTijd', 'Hoe laat', w.mGewoonteTijd)}</div>
       ${gew.length ? `<div class="msub">${gew.map(g => c('mwel', esc(g.naam), !uit(g.id), g.id)).join('')}</div>` : '<p class="klein">Je hebt nog geen gewoontes.</p>'}</div>
     <p class="klein">Deze keuzes gelden alleen voor jou, op elk toestel waar je meldingen aanzet. De tekst van een melding is ook te lezen als je telefoon op slot zit.</p>
     <div class="rij voet"><button class="knop vol duw">Opslaan</button></div>`,
