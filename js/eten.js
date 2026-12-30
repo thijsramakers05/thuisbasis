@@ -35,7 +35,7 @@ ACT.ontdooid = el => doe('Verplaatst naar de koelkast', () => el.dataset.id.spli
 
 /* ---------- voorstellen ---------- */
 function stelVoor(d, niet = []) {
-  const ma = maandagVan(d), w = weekInst(ma), m = Store.haal('menu', d) || {}, pref = m.pref || 'auto', items = dagItems(d);
+  const ma = maandagVan(d), w = weekInst(ma), m = Store.haal('menu', d) || {}, pref = m.pref || 'auto', items = dagItems(d).filter(x => x.soort !== 'agenda' || x.eten);
   const druk = items.find(x => x.tijd && naarMin(x.tijd) + (x.soort === 'training' ? x.duur : 0) >= 17.5 * 60 && naarMin(x.tijd) < 21 * 60), training = items.some(x => x.soort === 'training' && !x.kijk);
   const gebruikt = new Set(); for (let i = -7; i <= 7; i++) if (i) { const x = Store.haal('menu', plus(d, i)); if (x?.recept && !x.uit) gebruikt.add(x.recept); }
   const soortBij = n => { const x = Store.haal('menu', plus(d, n)); return x?.recept ? Store.haal('recept', x.recept)?.soort : null; }, buur = [soortBij(-1), soortBij(1)];

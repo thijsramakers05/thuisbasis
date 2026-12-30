@@ -87,6 +87,7 @@ function dagItems(d) {
     else if (b.datum === d) uit.push({ ...b, soort: 'blok' });
   }
   for (const t of Store.lijst('training')) if (t.datum === d) { const x = trainingItem(t); if (x) uit.push(x); }
+  uit.push(...Agenda.op(d));
   return uit.sort((a, b) => (a.tijd || '99').localeCompare(b.tijd || '99'));
 }
 /* Een training uit Gymbie. Is hij gedaan, dan tellen de echte begintijd en duur. Van een ander kun je hem alleen bekijken. */
@@ -136,7 +137,7 @@ ACT.blokWeg = el => {
   const { id, d } = el.dataset, b = Store.haal('blok', id), een = b.herhaal?.length && $('#f-geldt')?.value !== 'alle'; sluit();
   doe(een ? `${b.titel} vervalt ${dagNaam(d)}` : `${b.titel} verwijderd`, () => een ? Store.wijzig('blok', id, { uitz: [...(b.uitz || []), d] }) : Store.weg('blok', id));
 };
-ACT.blokOpen = el => { const { id, d, s } = el.dataset; if (s === 'training') return trainingDialoog(id); const b = dagItems(d).find(x => x.id === id && x.soort === 'blok'); if (b) blokDialoog(b); };
+ACT.blokOpen = el => { const { id, d, s } = el.dataset; if (s === 'training') return trainingDialoog(id); const b = dagItems(d).find(x => x.id === id && x.soort === s); if (b) s === 'agenda' ? agendaDialoog(b) : blokDialoog(b); };
 ACT.blokNieuw = el => blokDialoog({ datum: el.dataset.d || vandaag(), tijd: el.dataset.t || naarTijd(Math.min(22 * 60, Math.ceil((nuMin() + 1) / 30) * 30)), duur: 60 });
 function trainingDialoog(id) {
   const t = Store.haal('training', id), x = trainingItem(t), oef = (t.oefeningen || []).length ? `<ul class="regels">${t.oefeningen.map(o => `<li>${esc(o)}</li>`).join('')}</ul>` : '', dag = esc(hoofdletter(dagNaam(t.datum)));

@@ -6,7 +6,7 @@ const UUR = 46, VAN = 6, TOT = 24;
 VIEWS.week = {
   html: () => `<div class="weekkop" id="w-kop"></div><div class="cijfers" id="w-cijfers"></div>
     <div class="wk" id="w-scroll" tabindex="0" aria-label="Weekkalender"><div class="wkg" id="w-raster" style="--u:${UUR}px"></div></div>
-    <p class="legenda"><span><i style="background:var(--blauw)"></i>Zelf gepland</span><span><i style="background:light-dark(#c4b13a, #f6eea6)"></i>Training uit Gymbie</span><span><i style="background:var(--zacht)"></i>Apple Agenda, alleen kijken</span><span>Tik op een leeg vak om iets te plannen. Sleep een blok om het te verplaatsen; op je telefoon houd je het eerst even vast.</span></p>`,
+    <p class="legenda"><span><i style="background:var(--blauw)"></i>Zelf gepland</span><span><i style="background:light-dark(#c4b13a, #f6eea6)"></i>Training uit Gymbie</span><span><i style="background:var(--zacht)"></i>Uit een andere agenda, alleen kijken</span><span>Tik op een leeg vak om iets te plannen. Sleep een blok om het te verplaatsen; op je telefoon houd je het eerst even vast.</span></p><div class="rij agendaknop"><button class="knop" data-act="agendaLijst">${ic('week')}Agenda's beheren</button></div>`,
   na() {
     const s = $('#w-scroll'); this.teken();
     s.scrollTop = Math.max(0, (Math.min(19, Math.max(7, Math.floor(nuMin() / 60) - 2)) - VAN) * UUR);
@@ -44,7 +44,7 @@ function banen(items) {
 }
 const blokHtml = x => {
   const top = Math.max(0, (x.b / 60 - VAN) * UUR), h = Math.max(26, Math.min((TOT - VAN) * UUR - top, x.duur / 60 * UUR) - 2);
-  return `<button class="blok ${h > 40 ? '' : 'kort'} ${x.bron === 'apple' ? 'apple' : x.soort === 'training' ? 'training' : ''} ${x.kijk ? 'kijk' : ''} ${vastItem(x) || (x.van && x.gedaan) ? 'vast' : ''} ${x.gedaan ? 'klaar' : ''}" data-act="blokOpen" data-id="${x.id}" data-d="${x.datum}" data-s="${x.soort}" style="top:${top}px;height:${h}px;left:calc(${x.baan / x.n * 100}% + 2px);width:calc(${100 / x.n}% - 4px)"><span>${x.samen ? ic('samen') + ' ' : ''}${esc(x.titel)}</span>${h > 40 ? `<small>${x.tijd}</small>` : ''}</button>`;
+  return `<button class="blok ${h > 40 ? '' : 'kort'} ${x.bron === 'apple' || x.bron === 'agenda' ? 'apple' : x.soort === 'training' ? 'training' : ''} ${x.kijk ? 'kijk' : ''} ${vastItem(x) || (x.van && x.gedaan) ? 'vast' : ''} ${x.gedaan ? 'klaar' : ''}" data-act="blokOpen" data-id="${x.id}" data-d="${x.datum}" data-s="${x.soort}" style="top:${top}px;height:${h}px;left:calc(${x.baan / x.n * 100}% + 2px);width:calc(${100 / x.n}% - 4px)"><span>${x.samen ? ic('samen') + ' ' : ''}${esc(x.titel)}</span>${h > 40 ? `<small>${x.tijd}</small>` : ''}</button>`;
 };
 ACT.weekStap = el => { const n = +el.dataset.id; S.week = n ? plus(S.week, n * 7) : maandagVan(vandaag()); teken(); };
 

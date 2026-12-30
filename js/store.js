@@ -37,7 +37,7 @@ const Store = (() => {
   }
   const leeg = soorten => soorten.forEach(k => { mem[k] = new Map(); for (const p of [...vuil.keys()]) if (p.startsWith(k + '/')) vuil.delete(p); });
   const wisGeheugen = () => { clearTimeout(timer); timer = null; leeg(ALLE); vuil.clear(); huis = null; leden = []; cursor = null; geladen = false; standOp = 0; probleem = null; };
-  function vergeet() { wisGeheugen(); try { localStorage.removeItem(PLEK); } catch { /* niets te wissen */ } }
+  function vergeet() { wisGeheugen(); try { localStorage.removeItem(PLEK); localStorage.removeItem('thuisbasis.agenda'); } catch { /* niets te wissen */ } }
 
   /* ---------- gelijk lopen met Supabase ---------- */
   function neemStand(s) {

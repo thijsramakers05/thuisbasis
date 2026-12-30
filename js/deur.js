@@ -39,8 +39,8 @@ FORM.login = async f => {
   try { await Store.login(mail.value.trim(), ww.value); }
   catch (e) { if (!f.isConnected) return; fout.textContent = LOGINFOUT[e.code] || (e.status === 429 ? LOGINFOUT.over_request_rate_limit : 'Inloggen lukt nu niet. Probeer het zo nog eens.'); knop.disabled = false; knop.textContent = 'Inloggen'; ww.select(); }
 };
-ACT.sqlKopie = async () => {
-  let t; try { const r = await fetch('supabase/thuisbasis.sql', { cache: 'no-store' }); if (!r.ok) throw 0; t = await r.text(); } catch { return toast('De tekst ophalen lukt nu niet. Controleer je internet.'); }
+ACT.sqlKopie = async el => {
+  let t; try { const r = await fetch(`supabase/${el.dataset.id === 'agenda' ? 'agenda' : 'thuisbasis'}.sql`, { cache: 'no-store' }); if (!r.ok) throw 0; t = await r.text(); } catch { return toast('De tekst ophalen lukt nu niet. Controleer je internet.'); }
   if (!await kopieer(t, 'Tekst gekopieerd. Plak hem in Supabase.')) dialoog('Tekst voor Supabase', `<p>Selecteer alles en kopieer het.</p><textarea rows="12" readonly aria-label="Tekst voor Supabase">${esc(t)}</textarea>`);
 };
 ACT.opnieuw = async el => { el.disabled = true; await Store.sync(); if (el.isConnected) { el.disabled = false; toast('Nog niet gelukt.'); } };
