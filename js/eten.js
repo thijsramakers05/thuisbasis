@@ -1,7 +1,7 @@
 'use strict';
 /* Eten: weekmenu met voorstellen, recepten, importeren en nieuwe ideeën. */
 
-const kcal = r => [r.eiwit, r.kh, r.vet].every(x => x > 0) ? Math.round((4 * r.eiwit + 4 * r.kh + 9 * r.vet) / 10) * 10 : null;
+const kcal = r => [r.eiwit, r.kh, r.vet].every(x => x != null) && r.eiwit + r.kh + r.vet > 0 ? Math.round((4 * r.eiwit + 4 * r.kh + 9 * r.vet) / 10) * 10 : null;
 const kostVoor = (r, p) => r.kosten ? r.kosten * (p || 2) / (r.personen || 2) : null;
 const feiten = (r, p) => `<p class="feiten"><span><b>${r.min}</b> min</span>${r.eiwit ? `<span><b>${r.eiwit}</b> g eiwit</span>` : ''}${kcal(r) ? `<span><b>${kcal(r)}</b> kcal</span>` : ''}${r.kosten ? `<span><b>${euro(kostVoor(r, p))}</b></span>` : ''}</p>`;
 /* Kruiden van een gerecht: het eigen lijstje, anders dat uit data.js. Kruiden die bij de ingrediënten staan horen er ook bij. */
@@ -154,10 +154,15 @@ ACT.receptFilter = el => { S.eten.soort = el.dataset.id; teken(); };
 TYP.receptZoek = el => { S.eten.zoek = el.value; VIEWS.eten.recepten(); };
 
 /* ---------- recept bekijken en bewerken ---------- */
+function macroRegel(r) {
+  const l = [['eiwit', 'eiwit'], ['kh', 'koolhydraten'], ['vet', 'vet']].filter(([k]) => r[k] != null).map(([k, t]) => `${nl(r[k], 0)} g ${t}`); if (!l.length) return '';
+  const b = r.vanzelf?.length ? Voeding.reken(r.ing, r.personen) : null, mist = b ? [...b.onbekend, ...b.hoeveelheid] : [];
+  return `<p class="klein">Per persoon ${l.length > 1 ? l.slice(0, -1).join(', ') + ' en ' + l.at(-1) : l[0]}. Geschat, net als de kosten.${mist.length ? ` Niet meegeteld: ${esc(mist.join(', '))}.` : ''}</p>`;
+}
 const veiligeLink = u => /^https:\/\/\S+$/.test(u || '') ? u : '';
 ACT.recept = el => {
   const r = Store.haal('recept', el.dataset.id), p = +el.dataset.p || r.personen || 2, f = p / (r.personen || 2);
-  dialoog(r.naam, `${feiten(r, p)}${r.eiwit ? '<p class="klein">Voedingswaarden zijn per persoon en geschat, net als de kosten.</p>' : ''}${apartRegel(r)}
+  dialoog(r.naam, `${feiten(r, p)}${macroRegel(r)}${apartRegel(r)}
     <h3>Voor ${p} ${p === 1 ? 'persoon' : 'personen'}</h3><ul class="regels">${r.ing.map(leesIng).filter(i => !isKruid(i.naam)).map(i => { const n = i.n ? i.n * f : i.n; return `<li><div>${esc(toonNaam(i.naam, n, i.u))}</div><b>${hoeveel(n, i.u)}</b></li>`; }).join('')}</ul>
     <h3>Kruiden</h3><div id="r-kruid"></div>
     ${r.stappen?.length ? `<h3>Zo maak je het</h3><ol class="stappen">${r.stappen.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
@@ -182,29 +187,47 @@ ACT.receptEigen = el => { const r = Store.haal('recept', el.dataset.id); sluit()
 ACT.receptNieuw = () => receptForm({ naam: '', min: 30, personen: 2, soort: 'kip', ing: [], stappen: [], eigen: true });
 ACT.receptWijzig = el => receptForm(Store.haal('recept', el.dataset.id));
 function receptForm(r, titel) {
-  const g = (n, l, s = '1') => veld(l, `<input type="number" min="0" step="${s}" inputmode="decimal" name="${n}" id="f-${n}" value="${r[n] ?? ''}">`);
+  const g = (n, l, s = '1', extra = '') => veld(l, `<input type="number" min="0" step="${s}" inputmode="decimal" name="${n}" id="f-${n}" value="${r[n] ?? ''}"${extra}>`), macro = ' data-typ="macroZelf" data-wijzig="macroKlaar"';
+  S.macro = new Set(Voeding.VELDEN.filter(k => r[k] != null && !(r.vanzelf || []).includes(k)));
   dialoog(titel || (r.id ? 'Recept bewerken' : 'Nieuw recept'), `${veld('Naam', `<input name="naam" id="f-naam" value="${esc(r.naam)}" maxlength="100" required>`)}
-    <div class="g3">${g('min', 'Minuten')}${g('personen', 'Personen')}${veld('Soort', `<select name="soort" id="f-soort">${opties(Object.entries(SOORTEN), r.soort || 'vega')}</select>`)}</div>
-    ${veld('Ingrediënten, één per regel', `<textarea name="ing" id="f-ing" rows="7" placeholder="250 g kipfilet&#10;1 blik tomatenblokjes">${esc((r.ing || []).join('\n'))}</textarea>`)}
+    <div class="g3">${g('min', 'Minuten')}${g('personen', 'Personen', '1', ' data-typ="receptIng"')}${veld('Soort', `<select name="soort" id="f-soort">${opties(Object.entries(SOORTEN), r.soort || 'vega')}</select>`)}</div>
+    ${veld('Ingrediënten, één per regel', `<textarea name="ing" id="f-ing" rows="7" data-typ="receptIng" placeholder="250 g kipfilet&#10;1 blik tomatenblokjes">${esc((r.ing || []).join('\n'))}</textarea>`)}
     ${veld('Kruiden, één per regel', `<textarea name="kruiden" id="f-kruiden" rows="4" placeholder="1 tl komijn&#10;1 tl paprikapoeder">${esc(eigenKruiden(r).join('\n'))}</textarea>`)}
     ${veld('Bereiding, één stap per regel', `<textarea name="stappen" id="f-stappen" rows="5">${esc((r.stappen || []).join('\n'))}</textarea>`)}
-    <p class="klein">Per persoon, mag leeg blijven</p><div class="g3">${g('eiwit', 'Eiwit (g)')}${g('kh', 'Koolhydraten (g)')}${g('vet', 'Vet (g)')}</div>
+    <div class="macro"><p class="klein">Gram per persoon, vanzelf uitgerekend uit de ingrediënten. Je mag het aanpassen.</p><div class="g3">${g('eiwit', 'Eiwit', '1', macro)}${g('kh', 'Koolhydraten', '1', macro)}${g('vet', 'Vet', '1', macro)}</div><div id="f-macro"></div></div>
     <div class="g2">${g('kosten', 'Kosten totaal (€)', '0.05')}${veld('Link naar de bron', `<input name="bron" id="f-bron" type="url" value="${esc(r.bron || '')}" placeholder="https://">`)}</div>
     <label class="ch"><input type="checkbox" name="eigen"${r.eigen ? ' checked' : ''}>Op jullie lijst met lekkere gerechten</label>
     <div class="rij"><button class="knop vol duw">Opslaan</button></div>`,
   fd => {
-    const t = k => (fd.get(k) || '').trim(), n = k => parseFloat(t(k).replace(',', '.')) || null, regels = k => t(k).split('\n').map(x => x.trim()).filter(Boolean); if (!t('naam')) { $('#f-naam').focus(); return false; }
-    doe(`${t('naam')} opgeslagen`, () => Store.zet('recept', r.id || nieuwId(), { ...r, naam: t('naam'), min: n('min') || 30, personen: n('personen') || 2, soort: t('soort'), ing: regels('ing'), kruiden: regels('kruiden'), stappen: regels('stappen'), eiwit: n('eiwit'), kh: n('kh'), vet: n('vet'), kosten: n('kosten'), bron: veiligeLink(t('bron')), eigen: !!fd.get('eigen') }));
+    const t = k => (fd.get(k) || '').trim(), n = k => parseFloat(t(k).replace(',', '.')) || null, m = k => t(k) === '' ? null : Math.max(0, parseFloat(t(k).replace(',', '.')) || 0), regels = k => opRegels(t(k)); if (!t('naam')) { $('#f-naam').focus(); return false; }
+    doe(`${t('naam')} opgeslagen`, () => Store.zet('recept', r.id || nieuwId(), { ...r, naam: t('naam'), min: n('min') || 30, personen: n('personen') || 2, soort: t('soort'), ing: regels('ing'), kruiden: regels('kruiden'), stappen: regels('stappen'), eiwit: m('eiwit'), kh: m('kh'), vet: m('vet'), vanzelf: Voeding.VELDEN.filter(k => m(k) !== null && !S.macro.has(k)), kosten: n('kosten'), bron: veiligeLink(t('bron')), eigen: !!fd.get('eigen') }));
   });
+  macroBij();
 }
+const opRegels = s => s.split('\n').map(x => x.trim()).filter(Boolean);
+/* Eiwit, koolhydraten en vet bijwerken. S.macro bevat de velden die iemand zelf heeft ingevuld, die blijven staan. */
+function macroBij(laat) {
+  const f = $('#dlg form')?.elements; if (!f?.ing) return;
+  const b = Voeding.reken(opRegels(f.ing.value), parseFloat(f.personen.value) || 2), V = Voeding.VELDEN;
+  for (const k of V) if (!S.macro.has(k) && k !== laat) f[k].value = b[k] ?? '';
+  const nu = Object.fromEntries(V.map(k => [k, f[k].value === '' ? null : +f[k].value])), tot = kcal(nu), anders = b.eiwit != null && V.some(k => S.macro.has(k) && nu[k] !== b[k]);
+  verf('f-macro', [tot ? `<p class="mtot"><b class="num">${tot}</b> kcal per persoon</p>` : '',
+    b.onbekend.length ? `<p class="let"><span>Niet meegeteld, want onbekend: ${esc(b.onbekend.join(', '))}. Pas de getallen zo nodig zelf aan.</span></p>` : '',
+    b.hoeveelheid.length ? `<p class="let"><span>Niet meegeteld, want zonder duidelijke hoeveelheid: ${esc(b.hoeveelheid.join(', '))}. Schrijf bijvoorbeeld 1 el of 200 g ervoor.</span></p>` : '',
+    anders ? `<div class="rij klein"><span>Uit de ingrediënten komt ${b.eiwit} g eiwit, ${b.kh} g koolhydraten en ${b.vet} g vet.</span><button type="button" class="knop" data-act="macroNeem">Neem over</button></div>` : ''].join(''));
+}
+TYP.receptIng = () => macroBij();
+TYP.macroZelf = el => { el.value === '' ? S.macro.delete(el.name) : S.macro.add(el.name); macroBij(el.name); };
+WIJZIG.macroKlaar = () => macroBij();
+ACT.macroNeem = () => { S.macro.clear(); macroBij(); };
 
 /* ---------- importeren: tekst, link of het antwoord van Claude ---------- */
 const RECEPTVORM = '{"naam":string,"soort":"kip"|"rund"|"varken"|"vis"|"vega","min":minuten,"personen":getal,"ing":["500 g kipfilet","1 ui"],"kruiden":["1 tl komijn"],"stappen":[string],"eiwit":gram per persoon,"kh":gram per persoon,"vet":gram per persoon,"kosten":geschatte euro totaal}. Zet kruiden en specerijen alleen in "kruiden", met hoeveelheid';
 /* Losse kruiden tussen de ingrediënten naar het eigen kopje. Een zakje kruiden blijft staan, dat moet je kopen. */
 const splitsKruiden = r => { const los = s => { const i = leesIng(s); return ['tl', 'el', 'snuf', ''].includes(i.u) && isKruid(i.naam); }; return { ...r, ing: r.ing.filter(s => !los(s)), kruiden: [...(r.kruiden || []), ...r.ing.filter(los)] }; };
 const schoonRecept = (x, bron) => {
-  if (!x || typeof x.naam !== 'string' || !Array.isArray(x.ing)) return null; const n = (v, max) => +v > 0 ? Math.min(max, Math.round(+v * 100) / 100) : null, l = (a, m) => (Array.isArray(a) ? a : []).filter(s => typeof s === 'string' && s.trim()).map(s => s.trim().slice(0, m)).slice(0, 40);
-  return splitsKruiden({ naam: x.naam.slice(0, 100), soort: SOORTEN[x.soort] ? x.soort : 'vega', min: n(x.min, 600) || 30, personen: n(x.personen, 20) || 2, ing: l(x.ing, 120), kruiden: l(x.kruiden, 120), stappen: l(x.stappen, 600), eiwit: n(x.eiwit, 300), kh: n(x.kh, 500), vet: n(x.vet, 300), kosten: n(x.kosten, 500), bron: veiligeLink(bron), eigen: false });
+  if (!x || typeof x.naam !== 'string' || !Array.isArray(x.ing)) return null; const n = (v, max) => +v > 0 ? Math.min(max, Math.round(+v * 100) / 100) : null, m = (v, max) => v === 0 ? 0 : n(v, max), l = (a, m) => (Array.isArray(a) ? a : []).filter(s => typeof s === 'string' && s.trim()).map(s => s.trim().slice(0, m)).slice(0, 40);
+  return splitsKruiden({ naam: x.naam.slice(0, 100), soort: SOORTEN[x.soort] ? x.soort : 'vega', min: n(x.min, 600) || 30, personen: n(x.personen, 20) || 2, ing: l(x.ing, 120), kruiden: l(x.kruiden, 120), stappen: l(x.stappen, 600), eiwit: m(x.eiwit, 300), kh: m(x.kh, 500), vet: m(x.vet, 300), kosten: n(x.kosten, 500), bron: veiligeLink(bron), eigen: false });
 };
 const receptVraag = tekst => `Maak van het onderstaande één recept in het Nederlands, met metrische maten. Vertaal en reken om waar nodig. Ontbreken hoeveelheden, schat ze dan redelijk voor 2 personen. Antwoord met alleen een JSON-object in deze vorm: ${RECEPTVORM}\n\n${tekst}`;
 /* Antwoord van Claude: één recept (object) of een paar (lijst). Geeft null als het gewone tekst is. */
@@ -214,7 +237,7 @@ function leesAntwoord(tekst, link) {
 }
 const verwerkAntwoord = l => {
   if (l.length === 1) return receptForm(l[0], 'Klopt dit recept?');
-  const goed = l.filter(r => !verboden(r).length); sluit(); S.eten.idee = goed; S.eten.tab = 'idee'; teken(); toast(goed.length ? `${goed.length} gerechten om uit te kiezen` : 'Er zat niets bij wat jullie lusten.');
+  const goed = l.filter(r => !verboden(r).length).map(Voeding.vul); sluit(); S.eten.idee = goed; S.eten.tab = 'idee'; teken(); toast(goed.length ? `${goed.length} gerechten om uit te kiezen` : 'Er zat niets bij wat jullie lusten.');
 };
 ACT.importeer = () => {
   dialoog('Recept toevoegen', `${veld('Tekst van het recept', '<textarea id="f-tekst" name="tekst" rows="7" placeholder="Plak hier de beschrijving onder de video, het hele recept of het antwoord van Claude"></textarea>')}
