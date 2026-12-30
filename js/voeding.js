@@ -143,6 +143,12 @@ const Voeding = (() => {
     return per ? { g: n * per, waarde: [e, k, v], prijs: n * per * kilo / 1000, zonderPrijs: !!rij[6] && !kilo, naam } : { mist: 'hoeveelheid', naam };
   }
 
+  /* Hoeveel van maat b gaat er in één maat a? Eén blik is bijvoorbeeld 400 g. null als dat voor dit product niet te zeggen is. */
+  function omreken(naam, a, b) {
+    if (a === b) return 1; const g = u => { if (u === 'g' || u === 'ml') return 1; const x = lees(`1 ${u} ${naam}`); return x && x.g > 0 ? x.g : null; };
+    const ga = g(a), gb = ga && g(b); return gb ? ga / gb : null;
+  }
+
   /* Voedingswaarde per persoon en kosten voor het hele recept, plus wat niet meegeteld kon worden */
   function reken(ing, personen) {
     const som = [0, 0, 0], onbekend = [], hoeveelheid = [], zonderPrijs = []; let mee = 0, geld = 0;
@@ -162,5 +168,5 @@ const Voeding = (() => {
     const b = reken(r.ing, r.personen), kan = open.filter(k => b[k] != null); if (!kan.length) return r;
     return { ...r, ...Object.fromEntries(kan.map(k => [k, b[k]])), vanzelf: VELDEN.filter(k => kan.includes(k)) };
   }
-  return { VELDEN, lees, reken, vul, eigen, woord };
+  return { VELDEN, lees, omreken, reken, vul, eigen, woord };
 })();

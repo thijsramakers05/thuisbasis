@@ -15,9 +15,10 @@ function boodschappen(bereik = S.bood.bereik) {
   const vr = Store.lijst('voorraad'), uit = [];
   for (const x of m.values()) {
     const v = vr.filter(y => sleutel(y.naam) === x.sl); if (v.some(y => y.genoeg)) { huis.push(x.naam); continue; }
-    const heb = v.filter(y => y.u === x.u).reduce((n, y) => n + (y.n || 0), 0);
-    if (x.n ? heb >= x.n : v.length) { huis.push(x.naam); continue; }
-    if (heb) { x.n -= heb; x.nMenu = x.n; x.heb = heb; } if (!x.u) x.n = Math.ceil(x.n - .01); uit.push(x);
+    /* Zit het in een andere maat in huis, dan omrekenen: 390 g telt als een blik. Een klein verschil is dan geen reden om te gaan kopen. */
+    const gelijk = v.filter(y => y.u === x.u).reduce((n, y) => n + (y.n || 0), 0), anders = v.filter(y => y.u !== x.u).reduce((n, y) => { const per = Voeding.omreken(x.naam, x.u, y.u); return n + (per ? (y.n || 0) / per : 0); }, 0), heb = gelijk + anders;
+    if (x.n ? heb >= x.n * (anders ? .85 : 1) : v.length) { huis.push(x.naam); continue; }
+    if (heb) { x.n -= heb; x.nMenu = x.n; x.heb = heb; } if (!x.u || (anders && MEER[x.u] && !['teen', 'snuf', 'plak'].includes(x.u))) x.n = Math.ceil(x.n - .01); uit.push(x);
   }
   m.clear(); uit.forEach(x => m.set(x.k, x));
   for (const v of Store.lijst('vast')) if (v.aan && v.laatst !== week) bij(v, 'vast', v.id);
@@ -37,8 +38,8 @@ VIEWS.boodschappen = {
     const b = S.bood; verf('b-tab', segment('boodTab', [['lijst', 'Lijst'], ['voorraad', 'Voorraad'], ['vast', 'Vaste boodschappen']], b.tab, 'Onderdeel van boodschappen'));
     const doos = $('#b-in');
     if (doos.dataset.tab !== b.tab) {
-      doos.dataset.tab = b.tab; const t = (f, ph, label) => `<form class="toevoeg" data-form="${f}" style="margin-bottom:14px"><input id="b-nieuw" class="concept" aria-label="${label}" placeholder="${ph}" maxlength="100" autocomplete="off"><button class="knop vol">${ic('plus')}Toevoegen</button></form>`;
-      doos.innerHTML = { lijst: `<div class="instel" id="b-kop"></div>${t('extra', 'Bijvoorbeeld 2 pakken melk of wc-papier', 'Los product toevoegen')}<div class="lijst2"><section class="kaart" id="b-lijst"></section><section class="kaart" id="b-zij"></section></div>`, voorraad: `${t('voorraad', 'Bijvoorbeeld 500 g kipfilet vriezer', 'Voorraad toevoegen')}<div class="menu" id="b-vr"></div>`, vast: `<p class="klein" style="margin-bottom:12px">Deze producten komen elke week vanzelf op je lijst. Handig voor ontbijt, lunch en drinken.</p>${t('vast', 'Bijvoorbeeld 2 l halfvolle melk', 'Vaste boodschap toevoegen')}<section class="kaart" id="b-vast"></section>` }[b.tab];
+      doos.dataset.tab = b.tab; const t = (f, ph, label, extra = '') => `<form class="toevoeg" data-form="${f}" style="margin-bottom:14px"><input id="b-nieuw" class="concept" aria-label="${label}" placeholder="${ph}" maxlength="100" autocomplete="off"><button class="knop vol">${ic('plus')}Toevoegen</button>${extra}</form>`;
+      doos.innerHTML = { lijst: `<div class="instel" id="b-kop"></div>${t('extra', 'Bijvoorbeeld 2 pakken melk of wc-papier', 'Los product toevoegen')}<div class="lijst2"><section class="kaart" id="b-lijst"></section><section class="kaart" id="b-zij"></section></div>`, voorraad: `${t('voorraad', 'Bijvoorbeeld 500 g kipfilet vriezer', 'Voorraad toevoegen', `<button type="button" class="knop" data-act="vrScan">${ic('scan')}Scannen</button>`)}<div class="menu" id="b-vr"></div>`, vast: `<p class="klein" style="margin-bottom:12px">Deze producten komen elke week vanzelf op je lijst. Handig voor ontbijt, lunch en drinken.</p>${t('vast', 'Bijvoorbeeld 2 l halfvolle melk', 'Vaste boodschap toevoegen')}<section class="kaart" id="b-vast"></section>` }[b.tab];
     }
     this[b.tab]();
   },

@@ -76,9 +76,11 @@ ACT.gekookt = el => {
   doe('Gekookt. De gebruikte voorraad is bijgewerkt.', () => {
     const f = (m.personen || 2) / (r.personen || 2), af = [];
     for (const i of r.ing.map(leesIng)) {
-      let nodig = (i.n || 0) * f; // eerst uit koelkast en kast, dan pas uit de vriezer
-      for (const x of Store.lijst('voorraad').filter(y => !y.genoeg && sleutel(y.naam) === sleutel(i.naam) && y.u === i.u).sort((a, b) => (a.plek === 'Vriezer') - (b.plek === 'Vriezer'))) {
-        if (nodig < .05) break; const n = Math.max(0, rond1(x.n - nodig)); af.push({ naam: x.naam, n: rond1(x.n - n), u: x.u, plek: x.plek }); nodig -= x.n;
+      let nodig = (i.n || 0) * f; // eerst uit koelkast en kast, dan pas uit de vriezer; dezelfde maat gaat voor
+      for (const x of Store.lijst('voorraad').filter(y => !y.genoeg && sleutel(y.naam) === sleutel(i.naam)).sort((a, b) => (a.plek === 'Vriezer') - (b.plek === 'Vriezer') || (b.u === i.u) - (a.u === i.u))) {
+        const per = Voeding.omreken(i.naam, i.u, x.u); if (!per) continue; // zoveel van de maat in huis zit er in één maat uit het recept
+        if (nodig < .05 && nodig * per < .5) break; let n = Math.max(0, rond1(x.n - nodig * per)); if (per !== 1 && n < nodig * per * .05) n = 0;
+        af.push({ naam: x.naam, n: rond1(x.n - n), u: x.u, plek: x.plek }); nodig -= x.n / per;
         n > 0 ? Store.wijzig('voorraad', x.id, { n }) : Store.weg('voorraad', x.id);
       }
     }
@@ -235,7 +237,7 @@ function rekenRecepten() {
 /* ---------- eigen ingrediënten ---------- */
 function ingVelden(v = {}) {
   const g = (n, l) => veld(l, `<input type="number" min="0" step="any" inputmode="decimal" id="ei-${n}" value="${v[n] ?? ''}">`);
-  return `${veld('Naam', `<input id="ei-naam" maxlength="60" value="${esc(v.naam || '')}">`)}
+  return `<div class="rij"><button type="button" class="knop" data-act="ingScan">${ic('scan')}Scan de verpakking</button></div><p class="klein" id="ei-scan" role="status"></p>${veld('Naam', `<input id="ei-naam" maxlength="60" value="${esc(v.naam || '')}">`)}
     <p class="klein">Per 100 gram of 100 ml, dit staat op de verpakking.</p><div class="g3">${g('eiwit', 'Eiwit')}${g('kh', 'Koolhydraten')}${g('vet', 'Vet')}</div>
     <p class="klein">Prijs en inhoud van één verpakking. Het gewicht van 1 stuk hoeft alleen als je het per stuk telt.</p><div class="g3">${g('prijs', 'Prijs (€)')}${g('inhoud', 'Inhoud (g)')}${g('stuk', '1 stuk (g)')}</div>
     <p class="let" id="ei-fout" role="alert" hidden></p>`;

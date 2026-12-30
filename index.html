@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://fmnwgjmzfbdbnjvujciw.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://fmnwgjmzfbdbnjvujciw.supabase.co https://world.openfoodfacts.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Thuisbasis</title>
 <meta name="description" content="Je dag, week, avondeten en boodschappen op één plek.">
 <meta name="robots" content="noindex">
@@ -27,6 +27,7 @@
 </header>
 <main id="main" tabindex="-1"><p class="laden">Je gegevens worden geladen…</p></main>
 <dialog id="dlg" aria-labelledby="dlg-t"></dialog>
+<dialog id="scan" aria-labelledby="scan-t"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript><p class="laden">Zet JavaScript aan om Thuisbasis te gebruiken.</p></noscript>
 <script src="js/lib.js"></script>
@@ -40,6 +41,8 @@
 <script src="js/week.js"></script>
 <script src="js/eten.js"></script>
 <script src="js/boodschappen.js"></script>
+<script src="js/streep.js"></script>
+<script src="js/scan.js"></script>
 <script src="js/ik.js"></script>
 <script src="js/deur.js"></script>
 <script src="js/installeer.js"></script>
