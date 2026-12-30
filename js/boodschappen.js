@@ -27,8 +27,8 @@ function boodschappen(bereik = S.bood.bereik) {
   return { lijst, huis: [...new Set(huis)], week };
 }
 const nogHalen = d => {
-  const m = Store.haal('menu', d), r = m && Store.haal('recept', m.recept); if (!r || m.gekookt) return '';
-  const mis = boodschappen('kort').lijst.filter(x => !x.extra && !x.klaar && x.voor.includes(r.naam));
+  const m = Store.haal('menu', d), r = gerecht(d); if (!r || m.gekookt) return ''; const nodig = new Set(r.ing.map(i => sleutel(leesIng(i).naam))); // eten jullie dit twee dagen, dan alleen wat vandaag nodig is
+  const mis = boodschappen('kort').lijst.filter(x => !x.extra && !x.klaar && x.voor.includes(r.naam) && nodig.has(x.sl));
   return `<p class="klein">${mis.length ? `Nog te halen: ${esc(mis.map(x => toonNaam(x.naam, x.n, x.u)).join(', '))}` : 'Alles is in huis.'}</p>`;
 };
 
